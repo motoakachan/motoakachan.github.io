@@ -1,0 +1,1078 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>光と影のパズル</title>
+<meta name="description" content="光を動かして、影をお題の形に合わせる全12ステージのパズルゲーム。">
+    <style>
+      :root {
+        --bg: #dfe7f3;
+        --bg-grad: #eef3fa;
+        --panel: #ffffff;
+        --panel-line: #c3cfe2;
+        --ink: #232946;
+        --ink-soft: #5a6480;
+        --accent: #e8a33d;
+        --accent-deep: #c77f1a;
+        --good: #3d9970;
+        --track: #ccd6e8;
+        --btn: #232946;
+        --btn-ink: #fdf6e9;
+        --shadow: 0 10px 30px rgba(35, 41, 70, 0.14);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0e22;
+          --bg-grad: #141836;
+          --panel: #171b3d;
+          --panel-line: #2e3565;
+          --ink: #f2ead8;
+          --ink-soft: #a7add0;
+          --accent: #f2b544;
+          --accent-deep: #f2b544;
+          --good: #5ec98f;
+          --track: #2a3059;
+          --btn: #f2b544;
+          --btn-ink: #241a02;
+          --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", sans-serif;
+        background: linear-gradient(180deg, var(--bg-grad), var(--bg));
+        color: var(--ink);
+        min-height: 100vh;
+        padding: 20px 14px max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .wrap { max-width: 760px; margin: 0 auto; }
+      header { text-align: center; margin: 6px 0 14px; }
+      h1 {
+        font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+        font-size: clamp(30px, 6.4vw, 44px);
+        letter-spacing: 0.08em;
+        margin: 0 0 6px;
+        font-weight: 600;
+      }
+      h1 .hikari { color: var(--accent-deep); }
+      .sub { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.7; }
+
+      .status {
+        background: var(--panel);
+        border: 1px solid var(--panel-line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 12px 16px;
+        display: grid;
+        gap: 9px;
+        margin-bottom: 12px;
+      }
+      .status .row { display: grid; grid-template-columns: 118px 1fr 74px; align-items: center; gap: 10px; }
+      .status .label { font-size: 13px; font-weight: 700; white-space: nowrap; }
+      .status .value { font-size: 13px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .bar { height: 14px; background: var(--track); border-radius: 999px; overflow: hidden; }
+      .bar > div { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #e8a33d, #f6cd6b); transition: width 120ms linear; }
+      .bar.time > div { background: linear-gradient(90deg, #7d8fc9, #a9bdea); }
+
+      .stage-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 2px 2px 8px; }
+      .stage-name { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-size: 20px; font-weight: 600; letter-spacing: 0.06em; }
+      .stage-count { color: var(--ink-soft); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+      .scene-wrap {
+        position: relative;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        border: 1px solid var(--panel-line);
+        background: #10142e;
+      }
+      canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; }
+      canvas:active { cursor: grabbing; }
+
+      .overlay {
+        position: absolute; inset: 0;
+        display: grid; align-content: safe center; justify-items: center;
+        gap: 9px; text-align: center; padding: 14px 20px; overflow-y: auto;
+        background: rgba(10, 12, 30, 0.62);
+        color: #f7efdb;
+        backdrop-filter: blur(2px);
+      }
+      .overlay[hidden] { display: none; }
+      .overlay .big {
+        font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+        font-size: clamp(24px, 5.6vw, 36px); letter-spacing: 0.08em; margin: 0;
+      }
+      .overlay .small { margin: 0; font-size: 14px; line-height: 1.8; color: #d9d2ba; }
+      .overlay .rank { font-size: clamp(36px, 9vw, 52px); font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; color: #f6cd6b; line-height: 1; margin: 0; }
+      #goalOverlay { gap: 6px; padding: 10px 16px; }
+      #goalOverlay .big { font-size: clamp(21px, 5vw, 32px); }
+      #goalOverlay .rank { font-size: clamp(32px, 8vw, 46px); }
+      #goalOverlay .btn { min-height: 44px; padding: 10px 20px; font-size: 15px; }
+
+      .btn {
+        appearance: none; border: 0; border-radius: 999px;
+        background: var(--btn); color: var(--btn-ink);
+        font: inherit; font-weight: 700; font-size: 16px;
+        padding: 13px 30px; min-height: 48px; cursor: pointer;
+      }
+      .btn:active { transform: translateY(1px); }
+      .btn.gold { background: linear-gradient(180deg, #f6cd6b, #e8a33d); color: #2a1c02; }
+      .btn.ghost { background: transparent; color: var(--ink); border: 2px solid var(--panel-line); }
+      .overlay .btn.ghost { color: #f7efdb; border-color: rgba(247, 239, 219, 0.5); }
+
+      .message {
+        min-height: 30px; text-align: center; font-size: 16px; font-weight: 700;
+        margin: 12px 4px 4px; letter-spacing: 0.03em;
+      }
+      .message .dim { color: var(--ink-soft); font-weight: 400; font-size: 13px; }
+
+      .controls {
+        background: var(--panel); border: 1px solid var(--panel-line); border-radius: 14px;
+        box-shadow: var(--shadow); padding: 14px 16px 10px; margin-top: 10px;
+        display: grid; gap: 6px;
+      }
+      .ctl { display: grid; grid-template-columns: 118px 1fr 52px; align-items: center; gap: 10px; min-height: 48px; }
+      .ctl label { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+      .ctl label svg { flex: none; }
+      .ctl .deg { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+      input[type="range"] { width: 100%; height: 44px; accent-color: var(--accent-deep); cursor: pointer; }
+
+      .btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+      .btn-row .btn { font-size: 14px; padding: 11px 20px; min-height: 44px; }
+
+      .howto {
+        margin-top: 18px; background: var(--panel); border: 1px solid var(--panel-line);
+        border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow);
+      }
+      .howto h2 { font-size: 16px; margin: 0 0 8px; letter-spacing: 0.05em; }
+      .howto ul { margin: 0; padding-left: 20px; line-height: 1.9; font-size: 14px; color: var(--ink-soft); }
+      .howto b { color: var(--ink); }
+      footer { text-align: center; color: var(--ink-soft); font-size: 12px; margin: 16px 0 4px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1><span class="hikari">光</span>と影のパズル</h1>
+        <p class="sub">吊るしたオブジェを回して、ランプの高さを変えて、<br />壁の影をお題の形にぴったり重ねよう。</p>
+      </header>
+
+      <div class="status" aria-live="polite">
+        <div class="row">
+          <div class="label">影の一致度</div>
+          <div class="bar"><div id="matchFill"></div></div>
+          <div class="value" id="matchVal">0%</div>
+        </div>
+        <div class="row">
+          <div class="label">経過時間</div>
+          <div class="bar time"><div id="timeFill"></div></div>
+          <div class="value" id="timeVal">0.0 秒</div>
+        </div>
+      </div>
+
+      <div class="stage-line">
+        <div class="stage-name" id="stageName">ステージ1「ゆきだるま」</div>
+        <div class="stage-count" id="stageCount">1 / 7</div>
+      </div>
+
+      <div class="scene-wrap">
+        <canvas id="scene" width="680" height="480" aria-label="光と影のシーン。ドラッグでオブジェを回し、上下でランプの高さを変えられます"></canvas>
+
+        <div class="overlay" id="titleOverlay">
+          <p class="big">光と影のパズル</p>
+          <p class="small">画面をドラッグ（左右＝回転、上下＝光の高さ）するか、<br />下のスライダーで影を動かせます。<br />丸だけじゃないよ。三角・四角・星・ハート・六角形・三日月…<br />円錐はランプの高さで、影が三角にも丸にも変わります。<br />最初は簡単。でも後半ほどぴったり度がシビアになって、<br />最後のステージでは糸がゆれて影までゆらぎます。<br />点線のお題に影が重なったらクリア。全12ステージ。</p>
+          <button class="btn gold" id="startBtn" type="button">はじめる</button>
+        </div>
+
+        <div class="overlay" id="clearOverlay" hidden>
+          <p class="big">ピッタリ！</p>
+          <p class="small" id="clearText">ステージクリア</p>
+          <button class="btn gold" id="nextBtn" type="button">次のステージへ</button>
+        </div>
+
+        <div class="overlay" id="goalOverlay" hidden>
+          <p class="big">全ステージクリア！</p>
+          <div class="rank" id="rankText">S</div>
+          <p class="small" id="goalText"></p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+            <button class="btn gold" id="copyBtn" type="button">結果をコピーしてXに貼る</button>
+            <button class="btn ghost" id="againBtn" type="button">もう一度遊ぶ</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="message" id="message"><span class="dim">「はじめる」を押してね</span></p>
+
+      <div class="controls">
+        <div class="ctl">
+          <label for="rotSlider">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+            回転
+          </label>
+          <input type="range" id="rotSlider" min="-85" max="85" step="0.5" value="0" />
+          <div class="deg" id="rotVal">0°</div>
+        </div>
+        <div class="ctl">
+          <label for="lampSlider">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>
+            光の高さ
+          </label>
+          <input type="range" id="lampSlider" min="-30" max="30" step="0.5" value="0" />
+          <div class="deg" id="lampVal">0°</div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn ghost" id="hintBtn" type="button">ヒント（お題を光らせる）</button>
+        <button class="btn ghost" id="bgmBtn" type="button">♪ BGM：オン</button>
+        <button class="btn ghost" id="resetBtn" type="button">このステージをやり直す</button>
+      </div>
+
+      <section class="howto">
+        <h2>遊び方</h2>
+        <ul>
+          <li><b>ドラッグ</b>：左右でオブジェが回転、上下でランプの高さが変わります（キーボードの矢印キーでもOK）。</li>
+          <li>オブジェは<b>丸だけじゃない</b>。三角・四角・星・ハート・三日月・ひし形・六角形もあって、<b>回すと影も回ります</b>。形の向きまで合わせよう。</li>
+          <li><b>円錐</b>は特別。ランプの高さしだいで、影が<b>三角にも丸にも</b>なります。横から見れば三角、上から見れば丸、だね。</li>
+          <li>ランプの高さがずれると影は<b>縦に伸び縮み</b>します。位置・向き・伸び、全部合わないとクリアになりません。</li>
+          <li>壁の<b>点線のお題</b>に全部の影が重なるとクリア。一致度100%を目指そう。ぴったり近づくと影が吸着します。</li>
+          <li><b>後半のステージほどシビア</b>です。影の数が増え、ランプの高さで影が伸び縮み・変化する量も大きくなります。六角形や三日月は、回転の向き合わせが特に難しいよ。</li>
+          <li>円錐が2つあるステージでは、<b>片方は三角・片方は丸</b>を同時に合わせないとクリアになりません。</li>
+          <li>最後のほうのステージでは<b>糸がゆれて影がゆらぎます</b>。焦らず、ゆれが落ち着く瞬間にぴったりをねらおう。</li>
+          <li>全12ステージの合計タイムで <b>S〜Cランク</b> が出ます。ヒントを使うとランクが少し下がります。</li>
+        </ul>
+      </section>
+
+      <footer>光と影のパズル ｜ 影が重なる瞬間の気持ちよさをどうぞ</footer>
+    </div>
+
+    <script>
+      "use strict";
+      // ---------- 基本セットアップ ----------
+      var VW = 680, VH = 480;            // 設計座標
+      var WALL = { x: 92, y: 46, w: 540, h: 388 }; // 壁(スクリーン)の範囲
+      var CX = WALL.x + WALL.w / 2, CY = WALL.y + WALL.h / 2;
+      var canvas = document.getElementById("scene");
+      var ctx = canvas.getContext("2d");
+
+      function fitCanvas() {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = VW * dpr; canvas.height = VH * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      fitCanvas();
+      window.addEventListener("resize", fitCanvas);
+
+      var darkMode = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+      // 壁紙の模様(小さなダイヤ柄)を一度だけ作る
+      var wallPattern = null;
+      (function () {
+        var pc = document.createElement("canvas");
+        pc.width = 44; pc.height = 44;
+        var p = pc.getContext("2d");
+        p.fillStyle = "rgba(96,74,28,0.055)";
+        p.beginPath();
+        p.moveTo(22, 6); p.lineTo(30, 22); p.lineTo(22, 38); p.lineTo(14, 22); p.closePath(); p.fill();
+        p.fillStyle = "rgba(96,74,28,0.04)";
+        p.beginPath(); p.arc(0, 0, 3, 0, Math.PI * 2); p.fill();
+        p.beginPath(); p.arc(44, 0, 3, 0, Math.PI * 2); p.fill();
+        p.beginPath(); p.arc(0, 44, 3, 0, Math.PI * 2); p.fill();
+        p.beginPath(); p.arc(44, 44, 3, 0, Math.PI * 2); p.fill();
+        wallPattern = ctx.createPattern(pc, "repeat");
+      })();
+
+      // 光の中を漂うホコリ
+      var dust = [];
+      for (var di = 0; di < 30; di++) {
+        dust.push({ fx: Math.random(), fy: (Math.random() - 0.5) * 2, ph: Math.random() * Math.PI * 2, sp: 0.4 + Math.random() * 0.9, r: 0.8 + Math.random() * 1.5 });
+      }
+
+      // ---------- 形の定義 ----------
+      // 影の形は回転対称の周期を持つ(三角=120°で同じ向きに見える等)
+      var SYMMETRY = { circle: 0, triangle: 120, square: 90, diamond: 180, star: 72, heart: 360, crescent: 360, hexagon: 60 };
+
+      function poly(pts) {
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+      }
+      // 中心(0,0)・半径rで形のパスを作る(呼び出し側で translate/rotate/scale 済み)
+      function pathShape(shape, r) {
+        ctx.beginPath();
+        var k, ang, rr;
+        if (shape === "circle") {
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+        } else if (shape === "triangle") {
+          poly([[0, -r], [r * 0.87, r * 0.5], [-r * 0.87, r * 0.5]]);
+        } else if (shape === "square") {
+          var s = r * 0.8;
+          ctx.rect(-s, -s, s * 2, s * 2);
+        } else if (shape === "diamond") {
+          poly([[0, -r], [r * 0.72, 0], [0, r], [-r * 0.72, 0]]);
+        } else if (shape === "hexagon") {
+          var pts = [];
+          for (k = 0; k < 6; k++) { ang = -Math.PI / 2 + k * Math.PI / 3; pts.push([Math.cos(ang) * r, Math.sin(ang) * r]); }
+          poly(pts);
+        } else if (shape === "star") {
+          for (k = 0; k < 10; k++) {
+            ang = -Math.PI / 2 + k * Math.PI / 5;
+            rr = (k % 2 === 0) ? r : r * 0.46;
+            if (k === 0) ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+            else ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+          }
+          ctx.closePath();
+        } else if (shape === "heart") {
+          ctx.moveTo(0, r * 0.88);
+          ctx.bezierCurveTo(-r * 1.2, r * 0.05, -r * 0.92, -r * 0.9, 0, -r * 0.38);
+          ctx.bezierCurveTo(r * 0.92, -r * 0.9, r * 1.2, r * 0.05, 0, r * 0.88);
+          ctx.closePath();
+        } else if (shape === "crescent") {
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.moveTo(r * 0.45 + r * 0.82, -r * 0.15);
+          ctx.arc(r * 0.45, -r * 0.15, r * 0.82, 0, Math.PI * 2);
+        }
+      }
+      function fillShape(shape, r) {
+        if (shape === "crescent") ctx.fill("evenodd");
+        else ctx.fill();
+      }
+
+      // ---------- ステージ定義 ----------
+      // お題(tx,ty)と奥行きz、答えの角度から、オブジェの実座標(x,y)を逆算する。
+      // 影の位置: sx = x*cosθ - z*sinθ / sy = y - z*tanφ + φ(rad)*50
+      // 影の回転: baseRot + θ / 影の縦伸び: φが答えからずれると伸びる
+      // 円錐(obj/shape="cone")は φ で影が三角⇔丸にモーフする。morphT=お題での値(0=三角,1=丸)
+      function buildLevel(def) {
+        var th = def.theta * Math.PI / 180, ph = def.phi * Math.PI / 180;
+        var pieces = def.pieces.map(function (p) {
+          return {
+            obj: p.obj, shape: p.shape,
+            x: (p.tx + p.z * Math.sin(th)) / Math.cos(th),
+            y: p.ty + p.z * Math.tan(ph) - ph * 50,
+            z: p.z, r: p.r, tx: p.tx, ty: p.ty,
+            hue: p.hue,
+            rot: p.rot || 0,
+            baseRot: (p.rot || 0) - def.theta,
+            morphT: (p.morphT == null ? null : p.morphT)
+          };
+        });
+        return {
+          name: def.name, theta: def.theta, phi: def.phi, pieces: pieces,
+          startTheta: def.startTheta, startPhi: def.startPhi,
+          // 難易度パラメータ(未指定なら従来どおり)。後半ほど判定が厳しく、歪み・変化が敏感になる
+          tolAvg: def.tolAvg == null ? 4.0 : def.tolAvg,
+          tolMax: def.tolMax == null ? 8.0 : def.tolMax,
+          scaleK: def.scaleK == null ? 0.011 : def.scaleK,
+          morphK: def.morphK == null ? 0.028 : def.morphK,
+          driftTh: def.driftTh || 0,
+          driftPh: def.driftPh || 0
+        };
+      }
+      var LEVELS = [
+        buildLevel({ name: "ゆきだるま", theta: 32, phi: 12, startTheta: -38, startPhi: -18, tolAvg: 5.0, tolMax: 10.0, pieces: [
+          { obj: "sphere", shape: "circle", tx: 0, ty: -102, z: 55, r: 30, hue: 36 },
+          { obj: "sphere", shape: "circle", tx: 0, ty: -28, z: -70, r: 43, hue: 200 },
+          { obj: "sphere", shape: "circle", tx: 0, ty: 64, z: 35, r: 55, hue: 96 }
+        ]}),
+        buildLevel({ name: "おうち", theta: -30, phi: 10, startTheta: 34, startPhi: -16, tolAvg: 4.4, tolMax: 8.8, pieces: [
+          { obj: "cube", shape: "square", tx: -10, ty: 55, z: 40, r: 52, hue: 24, rot: 0 },
+          { obj: "prism3", shape: "triangle", tx: -10, ty: -32, z: -55, r: 46, hue: 8, rot: 0 },
+          { obj: "sphere", shape: "circle", tx: 150, ty: -95, z: 70, r: 30, hue: 45 },
+          { obj: "gem", shape: "diamond", tx: -10, ty: 60, z: -20, r: 16, hue: 200, rot: 0 }
+        ]}),
+        buildLevel({ name: "さくらんぼ", theta: -38, phi: -14, startTheta: 32, startPhi: 18, pieces: [
+          { obj: "sphere", shape: "circle", tx: -64, ty: 58, z: 60, r: 41, hue: 350 },
+          { obj: "sphere", shape: "circle", tx: 60, ty: 74, z: -45, r: 37, hue: 350 },
+          { obj: "heart", shape: "heart", tx: 12, ty: -78, z: -80, r: 27, hue: 130, rot: -28 },
+          { obj: "sphere", shape: "circle", tx: 150, ty: 92, z: 30, r: 18, hue: 350 }
+        ]}),
+        buildLevel({ name: "えんすい", theta: 26, phi: -18, startTheta: -40, startPhi: 20, pieces: [
+          { obj: "cone", shape: "cone", tx: -90, ty: -10, z: 65, r: 52, hue: 28, morphT: 0 },
+          { obj: "prism3", shape: "triangle", tx: 80, ty: 60, z: -60, r: 38, hue: 160, rot: 24 },
+          { obj: "sphere", shape: "circle", tx: 95, ty: -80, z: 30, r: 30, hue: 210 },
+          { obj: "star", shape: "star", tx: -120, ty: 95, z: -35, r: 26, hue: 280, rot: 18 }
+        ]}),
+        buildLevel({ name: "めがね", theta: 42, phi: 8, startTheta: -34, startPhi: -20, tolAvg: 3.6, tolMax: 7.2, pieces: [
+          { obj: "sphere", shape: "circle", tx: -85, ty: 0, z: 70, r: 48, hue: 220 },
+          { obj: "sphere", shape: "circle", tx: 85, ty: 0, z: -70, r: 48, hue: 220 },
+          { obj: "gem", shape: "diamond", tx: 0, ty: -6, z: 10, r: 18, hue: 40, rot: 0 },
+          { obj: "cube", shape: "square", tx: -150, ty: -58, z: -40, r: 24, hue: 300, rot: -18 },
+          { obj: "cube", shape: "square", tx: 150, ty: -58, z: 45, r: 24, hue: 300, rot: 18 }
+        ]}),
+        buildLevel({ name: "おはな", theta: -28, phi: 16, startTheta: 40, startPhi: -16, tolAvg: 3.4, tolMax: 6.8, pieces: [
+          { obj: "sphere", shape: "circle", tx: 0, ty: 0, z: -30, r: 30, hue: 45 },
+          { obj: "heart", shape: "heart", tx: 0, ty: -78, z: 60, r: 27, hue: 330, rot: 0 },
+          { obj: "heart", shape: "heart", tx: 74, ty: -24, z: -50, r: 27, hue: 330, rot: 72 },
+          { obj: "heart", shape: "heart", tx: 46, ty: 63, z: 80, r: 27, hue: 330, rot: 144 },
+          { obj: "heart", shape: "heart", tx: -46, ty: 63, z: -80, r: 27, hue: 330, rot: 216 },
+          { obj: "heart", shape: "heart", tx: -74, ty: -24, z: 40, r: 27, hue: 330, rot: 288 }
+        ]}),
+        buildLevel({ name: "ロケット", theta: 48, phi: -12, startTheta: -40, startPhi: 18, tolAvg: 3.2, tolMax: 6.4, scaleK: 0.013, pieces: [
+          { obj: "prism3", shape: "triangle", tx: 0, ty: -92, z: 50, r: 32, hue: 8, rot: 0 },
+          { obj: "cube", shape: "square", tx: 0, ty: -18, z: -55, r: 40, hue: 200, rot: 0 },
+          { obj: "sphere", shape: "circle", tx: 0, ty: -20, z: 15, r: 17, hue: 45 },
+          { obj: "prism3", shape: "triangle", tx: -72, ty: 66, z: -40, r: 28, hue: 20, rot: -32 },
+          { obj: "prism3", shape: "triangle", tx: 72, ty: 66, z: 75, r: 28, hue: 20, rot: 32 },
+          { obj: "cone", shape: "cone", tx: 150, ty: -95, z: -70, r: 26, hue: 280, morphT: 1 }
+        ]}),
+        buildLevel({ name: "つきよ", theta: -44, phi: 20, startTheta: 38, startPhi: -22, tolAvg: 3.0, tolMax: 6.0, scaleK: 0.014, pieces: [
+          { obj: "moon", shape: "crescent", tx: -95, ty: -55, z: 55, r: 36, hue: 45, rot: 35 },
+          { obj: "star", shape: "star", tx: 70, ty: -70, z: -60, r: 27, hue: 280, rot: 10 },
+          { obj: "sphere", shape: "circle", tx: 95, ty: 55, z: 40, r: 30, hue: 200 },
+          { obj: "hex", shape: "hexagon", tx: -60, ty: 75, z: -45, r: 26, hue: 160, rot: 15 }
+        ]}),
+        buildLevel({ name: "ふたつのえんすい", theta: 34, phi: -22, startTheta: -42, startPhi: 24, tolAvg: 2.8, tolMax: 5.6, scaleK: 0.014, morphK: 0.04, pieces: [
+          { obj: "cone", shape: "cone", tx: -105, ty: -5, z: 60, r: 50, hue: 28, morphT: 0 },
+          { obj: "cone", shape: "cone", tx: 105, ty: -5, z: -60, r: 50, hue: 200, morphT: 1 },
+          { obj: "prism3", shape: "triangle", tx: 0, ty: 82, z: 30, r: 30, hue: 130, rot: 0 },
+          { obj: "gem", shape: "diamond", tx: 0, ty: -98, z: -30, r: 20, hue: 45, rot: 0 }
+        ]}),
+        buildLevel({ name: "六角の塔", theta: -48, phi: 14, startTheta: 44, startPhi: -20, tolAvg: 2.8, tolMax: 5.6, scaleK: 0.016, pieces: [
+          { obj: "hex", shape: "hexagon", tx: 0, ty: 62, z: 50, r: 46, hue: 210, rot: 0 },
+          { obj: "hex", shape: "hexagon", tx: 0, ty: -58, z: -55, r: 38, hue: 160, rot: 30 },
+          { obj: "cube", shape: "square", tx: -132, ty: 28, z: -35, r: 26, hue: 300, rot: 12 },
+          { obj: "cube", shape: "square", tx: 132, ty: 28, z: 65, r: 26, hue: 24, rot: -12 },
+          { obj: "sphere", shape: "circle", tx: 0, ty: -130, z: 20, r: 20, hue: 45 }
+        ]}),
+        buildLevel({ name: "ゆらぐつき", theta: 40, phi: -24, startTheta: -44, startPhi: 22, tolAvg: 2.8, tolMax: 5.8, scaleK: 0.016, morphK: 0.04, driftTh: 1.0, driftPh: 0.6, pieces: [
+          { obj: "moon", shape: "crescent", tx: -80, ty: -40, z: 50, r: 34, hue: 45, rot: -30 },
+          { obj: "heart", shape: "heart", tx: 75, ty: -55, z: -55, r: 28, hue: 330, rot: 24 },
+          { obj: "star", shape: "star", tx: 60, ty: 70, z: 45, r: 28, hue: 280, rot: 40 },
+          { obj: "hex", shape: "hexagon", tx: -70, ty: 75, z: -40, r: 25, hue: 160, rot: 0 },
+          { obj: "sphere", shape: "circle", tx: 0, ty: 8, z: 10, r: 20, hue: 200 }
+        ]}),
+        buildLevel({ name: "ほしくず", theta: -52, phi: 24, startTheta: 46, startPhi: -24, tolAvg: 2.6, tolMax: 5.6, scaleK: 0.018, morphK: 0.045, driftTh: 1.4, driftPh: 0.8, pieces: [
+          { obj: "cone", shape: "cone", tx: -150, ty: -100, z: -60, r: 27, hue: 280, morphT: 1 },
+          { obj: "prism3", shape: "triangle", tx: 0, ty: -100, z: 55, r: 30, hue: 8, rot: 0 },
+          { obj: "star", shape: "star", tx: 150, ty: -95, z: 40, r: 27, hue: 45, rot: 20 },
+          { obj: "sphere", shape: "circle", tx: -95, ty: 5, z: 70, r: 34, hue: 210 },
+          { obj: "heart", shape: "heart", tx: 95, ty: 10, z: -70, r: 30, hue: 350, rot: -20 },
+          { obj: "cube", shape: "square", tx: 0, ty: 55, z: -30, r: 30, hue: 130, rot: 15 },
+          { obj: "gem", shape: "diamond", tx: 0, ty: 128, z: 25, r: 20, hue: 200, rot: 0 }
+        ]})
+      ];
+
+      // ---------- ゲーム状態 ----------
+      var state = "title"; // title | playing | stageclear | allclear
+      var stageIdx = 0;
+      var theta = 0, phi = 0; // 現在の角度(度)
+      var hints = 0, ghostUntil = 0;
+      var stageStartAt = 0, totalElapsed = 0, stageElapsed = 0;
+      var clearFxAt = 0, lastMatchShown = -1, lastBlipAt = 0, finalRank = "";
+      var particles = [];
+
+      var el = function (id) { return document.getElementById(id); };
+      var matchFill = el("matchFill"), matchVal = el("matchVal");
+      var timeFill = el("timeFill"), timeVal = el("timeVal");
+      var messageEl = el("message");
+      var rotSlider = el("rotSlider"), lampSlider = el("lampSlider");
+      var rotVal = el("rotVal"), lampVal = el("lampVal");
+
+      function shadowPos(p, thDeg, phDeg) {
+        var th = thDeg * Math.PI / 180, ph = phDeg * Math.PI / 180;
+        return {
+          x: p.x * Math.cos(th) - p.z * Math.sin(th),
+          y: p.y - p.z * Math.tan(ph) + ph * 50
+        };
+      }
+      // 円錐のモーフ量(0=三角, 1=丸)。ランプの高さで変わる(変化の敏感さはステージごと)
+      function coneT(p, phDeg, lv) {
+        var t = p.morphT + (phDeg - lv.phi) * lv.morphK;
+        return Math.max(0, Math.min(1, t));
+      }
+      function scaleYAt(phDeg, lv) { return 1 + (phDeg - lv.phi) * lv.scaleK; }
+      function scaleXAt(phDeg, lv) { return 1 - (phDeg - lv.phi) * lv.scaleK * 0.36; }
+      // 終盤ステージの「ゆらぎ」: 糸のゆれで実効角度がゆっくり揺れる
+      function effTheta(now) {
+        var lv = LEVELS[stageIdx];
+        if (!lv || !lv.driftTh) return theta;
+        return theta + Math.sin(now * 0.00045) * lv.driftTh;
+      }
+      function effPhi(now) {
+        var lv = LEVELS[stageIdx];
+        if (!lv || !lv.driftPh) return phi;
+        return phi + Math.sin(now * 0.00062 + 1.3) * lv.driftPh;
+      }
+      // 角度差(対称周期つき)。周期0なら回転は無関係
+      function angDiffPx(a, b, period, r) {
+        if (!period) return 0;
+        var d = (a - b) % period;
+        if (d > period / 2) d -= period;
+        if (d < -period / 2) d += period;
+        return Math.abs(d) * Math.PI / 180 * r * 0.9;
+      }
+      function measure(now) {
+        now = now || performance.now();
+        var lv = LEVELS[stageIdx], sum = 0, max = 0;
+        var thE = effTheta(now), phE = effPhi(now);
+        lv.pieces.forEach(function (p) {
+          var s = shadowPos(p, thE, phE);
+          var d = Math.hypot(s.x - p.tx, s.y - p.ty);
+          var e = d;
+          if (p.shape === "cone") {
+            var t = coneT(p, phE, lv);
+            var rotPx = angDiffPx(p.baseRot + thE, p.rot, t < 0.5 ? 120 : 0, p.r) * (1 - t);
+            var mPx = Math.abs(t - p.morphT) * p.r * 1.2;
+            e = Math.sqrt(d * d + rotPx * rotPx + mPx * mPx);
+          } else if (p.shape !== "circle") {
+            var rp = angDiffPx(p.baseRot + thE, p.rot, SYMMETRY[p.shape], p.r);
+            var scPx = Math.abs(scaleYAt(phE, lv) - 1) * p.r * 1.4;
+            e = Math.sqrt(d * d + rp * rp + scPx * scPx);
+          }
+          sum += e; if (e > max) max = e;
+        });
+        return { avg: sum / lv.pieces.length, max: max };
+      }
+
+      function loadStage(i) {
+        stageIdx = i;
+        var lv = LEVELS[i];
+        theta = lv.startTheta; phi = lv.startPhi;
+        stageStartAt = performance.now();
+        el("stageName").textContent = "ステージ" + (i + 1) + "「" + lv.name + "」";
+        el("stageCount").textContent = (i + 1) + " / " + LEVELS.length;
+        syncControls();
+        if (lv.driftTh) setMessage("お題は「" + lv.name + "」。このステージは糸がゆれて影がゆらぐよ。落ち着く瞬間をねらおう", true);
+        else setMessage("お題は「" + lv.name + "」。影を重ねてみよう", true);
+      }
+      function syncControls() {
+        rotSlider.value = theta; lampSlider.value = phi;
+        rotVal.textContent = Math.round(theta) + "°";
+        lampVal.textContent = Math.round(phi) + "°";
+      }
+      function setMessage(html, dim) {
+        messageEl.innerHTML = dim ? '<span class="dim">' + html + "</span>" : html;
+      }
+
+      // ---------- 描画 ----------
+      function fillShapeSoft(shape, r, a) {
+        var layers = [[1.15, 0.20], [1.07, 0.38], [1.0, 0.9]];
+        layers.forEach(function (L) {
+          ctx.save();
+          ctx.scale(L[0], L[0]);
+          pathShape(shape, r);
+          ctx.fillStyle = "rgba(22,18,36," + (a * L[1]).toFixed(3) + ")";
+          fillShape(shape, r);
+          ctx.restore();
+        });
+      }
+      function targetShapeOf(p) {
+        if (p.shape === "cone") return p.morphT >= 0.5 ? "circle" : "triangle";
+        return p.shape;
+      }
+
+      // 吊り下げオブジェ本体(立体感のある描画)
+      function drawObject(p, x, y, pr, rotRad, now, i) {
+        var h = p.hue;
+        ctx.save();
+        ctx.translate(x, y);
+        if (p.obj === "sphere") {
+          var g = ctx.createRadialGradient(-pr * 0.35, -pr * 0.4, pr * 0.12, 0, 0, pr * 1.05);
+          g.addColorStop(0, "hsl(" + h + ",78%,76%)");
+          g.addColorStop(0.55, "hsl(" + h + ",62%,52%)");
+          g.addColorStop(1, "hsl(" + h + ",58%,34%)");
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "rgba(20,16,8,0.3)"; ctx.lineWidth = 1.4; ctx.stroke();
+          // 回転が分かるマーカー
+          var ma = theta * Math.PI / 180;
+          ctx.fillStyle = "rgba(255,255,255,0.5)";
+          ctx.beginPath(); ctx.arc(Math.cos(ma) * pr * 0.55, Math.sin(ma) * pr * 0.34, pr * 0.1, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.75)";
+          ctx.beginPath(); ctx.ellipse(-pr * 0.34, -pr * 0.42, pr * 0.2, pr * 0.11, -0.6, 0, Math.PI * 2); ctx.fill();
+        } else if (p.obj === "cone") {
+          ctx.rotate(rotRad * 0.5);
+          var cg = ctx.createLinearGradient(-pr, 0, pr, 0);
+          cg.addColorStop(0, "hsl(" + h + ",62%,38%)");
+          cg.addColorStop(0.45, "hsl(" + h + ",75%,62%)");
+          cg.addColorStop(1, "hsl(" + h + ",60%,42%)");
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.moveTo(0, -pr * 1.05);
+          ctx.lineTo(pr * 0.85, pr * 0.6);
+          ctx.lineTo(-pr * 0.85, pr * 0.6);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "hsl(" + h + ",55%,30%)";
+          ctx.beginPath(); ctx.ellipse(0, pr * 0.6, pr * 0.85, pr * 0.26, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "hsl(" + h + ",65%,48%)";
+          ctx.beginPath(); ctx.ellipse(0, pr * 0.56, pr * 0.85, 0.26 * pr, 0, 0, Math.PI); ctx.fill();
+          ctx.strokeStyle = "rgba(20,16,8,0.3)"; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(0, -pr * 1.05); ctx.lineTo(pr * 0.85, pr * 0.6); ctx.stroke();
+        } else if (p.obj === "cube") {
+          ctx.rotate(rotRad);
+          ctx.fillStyle = "hsl(" + h + ",60%,68%)"; // 上面
+          poly([[0, -pr], [pr * 0.88, -pr * 0.5], [0, 0], [-pr * 0.88, -pr * 0.5]]); ctx.fill();
+          ctx.fillStyle = "hsl(" + h + ",58%,48%)"; // 左面
+          poly([[-pr * 0.88, -pr * 0.5], [0, 0], [0, pr], [-pr * 0.88, pr * 0.5]]); ctx.fill();
+          ctx.fillStyle = "hsl(" + h + ",58%,36%)"; // 右面
+          poly([[pr * 0.88, -pr * 0.5], [0, 0], [0, pr], [pr * 0.88, pr * 0.5]]); ctx.fill();
+          ctx.strokeStyle = "rgba(20,16,8,0.3)"; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(-pr * 0.88, -pr * 0.5); ctx.lineTo(0, 0); ctx.lineTo(pr * 0.88, -pr * 0.5); ctx.stroke();
+        } else if (p.obj === "prism3") {
+          ctx.rotate(rotRad);
+          ctx.fillStyle = "hsl(" + h + ",55%,32%)";
+          ctx.save(); ctx.translate(pr * 0.16, pr * 0.12); pathShape("triangle", pr); ctx.fill(); ctx.restore();
+          var tg = ctx.createLinearGradient(-pr, -pr, pr, pr);
+          tg.addColorStop(0, "hsl(" + h + ",72%,64%)");
+          tg.addColorStop(1, "hsl(" + h + ",58%,40%)");
+          ctx.fillStyle = tg;
+          pathShape("triangle", pr); ctx.fill();
+          ctx.strokeStyle = "rgba(20,16,8,0.3)"; ctx.lineWidth = 1.3; ctx.stroke();
+        } else if (p.obj === "star") {
+          ctx.rotate(rotRad);
+          ctx.fillStyle = "hsl(" + h + ",55%,32%)";
+          ctx.save(); ctx.translate(pr * 0.13, pr * 0.13); pathShape("star", pr); ctx.fill(); ctx.restore();
+          var sg = ctx.createRadialGradient(-pr * 0.2, -pr * 0.25, pr * 0.1, 0, 0, pr);
+          sg.addColorStop(0, "hsl(" + h + ",85%,72%)");
+          sg.addColorStop(1, "hsl(" + h + ",62%,42%)");
+          ctx.fillStyle = sg;
+          pathShape("star", pr); ctx.fill();
+          ctx.strokeStyle = "rgba(20,16,8,0.3)"; ctx.lineWidth = 1.3; ctx.stroke();
+        } else if (p.obj === "heart") {
+          ctx.rotate(rotRad);
+          ctx.fillStyle = "hsl(" + h + ",55%,32%)";
+          ctx.save(); ctx.translate(pr * 0.12, pr * 0.12); pathShape("heart", pr); ctx.fill(); ctx.restore();
+          var hg = ctx.createRadialGradient(-pr * 0.3, -pr * 0.35, pr * 0.1, 0, 0, pr * 1.2);
+          hg.addColorStop(0, "hsl(" + h + ",82%,72%)");
+          hg.addColorStop(1, "hsl(" + h + ",62%,40%)");
+          ctx.fillStyle = hg;
+          pathShape("heart", pr); ctx.fill();
+          ctx.strokeStyle = "rgba(20,16,8,0.3)"; ctx.lineWidth = 1.3; ctx.stroke();
+          ctx.fillStyle = "rgba(255,255,255,0.65)";
+          ctx.beginPath(); ctx.ellipse(-pr * 0.36, -pr * 0.34, pr * 0.16, pr * 0.09, -0.6, 0, Math.PI * 2); ctx.fill();
+        } else if (p.obj === "gem") {
+          ctx.rotate(rotRad);
+          ctx.fillStyle = "hsl(" + h + ",70%,66%)";
+          poly([[-pr * 0.62, -pr * 0.34], [pr * 0.62, -pr * 0.34], [pr * 0.95, pr * 0.08], [-pr * 0.95, pr * 0.08]]); ctx.fill();
+          ctx.fillStyle = "hsl(" + h + ",64%,48%)";
+          poly([[-pr * 0.95, pr * 0.08], [pr * 0.95, pr * 0.08], [0, pr * 0.98]]); ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(-pr * 0.62, -pr * 0.34); ctx.lineTo(-pr * 0.3, pr * 0.08); ctx.lineTo(0, pr * 0.98);
+          ctx.moveTo(pr * 0.62, -pr * 0.34); ctx.lineTo(pr * 0.3, pr * 0.08); ctx.lineTo(0, pr * 0.98);
+          ctx.moveTo(-pr * 0.95, pr * 0.08); ctx.lineTo(pr * 0.95, pr * 0.08);
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(20,16,8,0.3)";
+          pathShape("diamond", pr); ctx.stroke();
+        } else if (p.obj === "hex") {
+          ctx.rotate(rotRad);
+          ctx.fillStyle = "hsl(" + h + ",55%,32%)";
+          ctx.save(); ctx.translate(pr * 0.13, pr * 0.13); pathShape("hexagon", pr); ctx.fill(); ctx.restore();
+          var xg = ctx.createLinearGradient(-pr, -pr, pr, pr);
+          xg.addColorStop(0, "hsl(" + h + ",72%,64%)");
+          xg.addColorStop(1, "hsl(" + h + ",58%,40%)");
+          ctx.fillStyle = xg;
+          pathShape("hexagon", pr); ctx.fill();
+          ctx.strokeStyle = "rgba(20,16,8,0.3)"; ctx.lineWidth = 1.3; ctx.stroke();
+        } else { // moon など
+          ctx.rotate(rotRad);
+          ctx.fillStyle = "hsl(" + h + ",60%,36%)";
+          ctx.save(); ctx.translate(pr * 0.12, pr * 0.1); pathShape("crescent", pr); ctx.fill("evenodd"); ctx.restore();
+          ctx.fillStyle = "hsl(" + h + ",85%,62%)";
+          pathShape("crescent", pr); ctx.fill("evenodd");
+          ctx.strokeStyle = "rgba(20,16,8,0.25)"; ctx.lineWidth = 1.2; ctx.stroke();
+        }
+        ctx.restore();
+        // 糸が留まる小さな金具
+        ctx.fillStyle = "rgba(38,32,14,0.7)";
+        ctx.beginPath(); ctx.arc(x, y - pr - 3, 3, 0, Math.PI * 2); ctx.fill();
+      }
+
+      function draw(now) {
+        var lv = LEVELS[stageIdx];
+        var lampX = 40, lampY = CY - phi * 4.6;
+
+        // 部屋の背景
+        var bg = ctx.createLinearGradient(0, 0, 0, VH);
+        if (darkMode) { bg.addColorStop(0, "#141736"); bg.addColorStop(1, "#0a0c20"); }
+        else { bg.addColorStop(0, "#2c3358"); bg.addColorStop(1, "#171b38"); }
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, VW, VH);
+
+        // 床(木の板)
+        var floorTop = WALL.y + WALL.h;
+        var fg = ctx.createLinearGradient(0, floorTop, 0, VH);
+        if (darkMode) { fg.addColorStop(0, "#191233"); fg.addColorStop(1, "#0d0a20"); }
+        else { fg.addColorStop(0, "#3a2c50"); fg.addColorStop(1, "#241a38"); }
+        ctx.fillStyle = fg; ctx.fillRect(0, floorTop, VW, VH - floorTop);
+        ctx.strokeStyle = "rgba(0,0,0,0.28)"; ctx.lineWidth = 1.4;
+        for (var fy = floorTop + 13; fy < VH; fy += 15) {
+          ctx.beginPath(); ctx.moveTo(0, fy); ctx.lineTo(VW, fy); ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(0,0,0,0.16)";
+        for (var fx = 30; fx < VW; fx += 118) {
+          ctx.beginPath(); ctx.moveTo(fx + (Math.floor(fx / 118) % 2) * 40, floorTop); ctx.lineTo(fx - 14, VH); ctx.stroke();
+        }
+
+        // 光の円錐
+        var cone = ctx.createLinearGradient(lampX, lampY, WALL.x + WALL.w, lampY);
+        cone.addColorStop(0, "rgba(255,205,110,0.34)");
+        cone.addColorStop(1, "rgba(255,205,110,0.05)");
+        ctx.fillStyle = cone;
+        ctx.beginPath();
+        ctx.moveTo(lampX + 8, lampY);
+        ctx.lineTo(WALL.x + WALL.w, WALL.y + 6);
+        ctx.lineTo(WALL.x + WALL.w, WALL.y + WALL.h - 6);
+        ctx.closePath(); ctx.fill();
+
+        // 壁
+        var wg = ctx.createLinearGradient(0, WALL.y, 0, WALL.y + WALL.h);
+        if (darkMode) { wg.addColorStop(0, "#e9e2cf"); wg.addColorStop(1, "#cfc4a6"); }
+        else { wg.addColorStop(0, "#f4eedd"); wg.addColorStop(1, "#ddd2b4"); }
+        ctx.fillStyle = wg;
+        roundRect(WALL.x, WALL.y, WALL.w, WALL.h, 10); ctx.fill();
+        if (wallPattern) {
+          ctx.save();
+          roundRect(WALL.x, WALL.y, WALL.w, WALL.h, 10); ctx.clip();
+          ctx.fillStyle = wallPattern;
+          ctx.fillRect(WALL.x, WALL.y, WALL.w, WALL.h);
+          ctx.restore();
+        }
+        ctx.strokeStyle = "rgba(60,50,20,0.25)"; ctx.lineWidth = 2;
+        roundRect(WALL.x, WALL.y, WALL.w, WALL.h, 10); ctx.stroke();
+        // 壁の下の巾木
+        var bb = ctx.createLinearGradient(0, WALL.y + WALL.h - 12, 0, WALL.y + WALL.h);
+        bb.addColorStop(0, "rgba(122,90,52,0.85)"); bb.addColorStop(1, "rgba(84,60,32,0.9)");
+        ctx.fillStyle = bb;
+        ctx.fillRect(WALL.x + 3, WALL.y + WALL.h - 12, WALL.w - 6, 9);
+
+        var m = measure(now);
+        var cleared = (state === "stageclear" || state === "allclear");
+        var thE = effTheta(now), phE = effPhi(now);
+        var sy = scaleYAt(phE, lv), sx = scaleXAt(phE, lv);
+
+        // お題(点線)
+        lv.pieces.forEach(function (p) {
+          var gx = CX + p.tx, gy = CY + p.ty;
+          var shape = targetShapeOf(p);
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(p.rot * Math.PI / 180);
+          pathShape(shape, p.r);
+          if (now < ghostUntil) { ctx.fillStyle = "rgba(246,205,107,0.55)"; fillShape(shape, p.r); }
+          else if (cleared) { ctx.fillStyle = "rgba(246,180,60,0.30)"; fillShape(shape, p.r); }
+          ctx.setLineDash([7, 6]);
+          ctx.strokeStyle = cleared ? "rgba(190,120,10,0.85)" : "rgba(96,74,28,0.65)";
+          ctx.lineWidth = 2.4; ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        });
+
+        // 影(形つき・回転・縦伸び・円錐はモーフ)
+        lv.pieces.forEach(function (p) {
+          var s = shadowPos(p, thE, phE);
+          var px = CX + s.x, py = CY + s.y;
+          var a = cleared ? 0.9 : 0.8;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate((p.baseRot + thE) * Math.PI / 180);
+          ctx.scale(sx, sy);
+          if (p.shape === "cone") {
+            var t = coneT(p, phE, lv);
+            if (t < 0.98) fillShapeSoft("triangle", p.r, a * (1 - t));
+            if (t > 0.02) fillShapeSoft("circle", p.r, a * t);
+          } else {
+            fillShapeSoft(p.shape, p.r, a);
+          }
+          ctx.restore();
+        });
+
+        // クリア時の光の輪
+        if (clearFxAt && now - clearFxAt < 900) {
+          var t2 = (now - clearFxAt) / 900;
+          ctx.beginPath(); ctx.arc(CX, CY, 40 + t2 * 230, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(246,205,107," + (0.75 * (1 - t2)) + ")";
+          ctx.lineWidth = 5; ctx.stroke();
+        }
+
+        // 天井
+        var cg2 = ctx.createLinearGradient(0, 0, 0, 30);
+        cg2.addColorStop(0, "rgba(8,8,22,0.55)"); cg2.addColorStop(1, "rgba(8,8,22,0)");
+        ctx.fillStyle = cg2; ctx.fillRect(0, 0, VW, 30);
+        // 天井のレール
+        ctx.strokeStyle = "rgba(230,225,205,0.5)"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(WALL.x + 30, 16); ctx.lineTo(WALL.x + WALL.w - 30, 16); ctx.stroke();
+
+        // 糸とオブジェ本体(手前に小さく、ゆらゆら揺れる)
+        lv.pieces.forEach(function (p, i) {
+          var s = shadowPos(p, thE, phE);
+          var swayX = Math.sin(now * 0.0011 + i * 1.9) * 4;
+          var px = CX + s.x * 0.52 + swayX * 0.4;
+          var py = CY + s.y * 0.52 + 118 + Math.sin(now * 0.0012 + i * 1.7) * 1.4;
+          var pr = p.r * 0.52;
+          var topY = py - pr - 3;
+          // レールの滑車
+          ctx.fillStyle = "rgba(210,200,170,0.65)";
+          ctx.beginPath(); ctx.arc(px, 16, 3.4, 0, Math.PI * 2); ctx.fill();
+          // 糸
+          ctx.strokeStyle = "rgba(235,230,210,0.55)"; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(px, 16); ctx.lineTo(px + swayX, topY); ctx.stroke();
+          var rotRad = ((theta - lv.theta) * 0.55 + Math.sin(now * 0.0011 + i * 1.9) * 2) * Math.PI / 180;
+          drawObject(p, px + swayX, py, pr, rotRad, now, i);
+        });
+
+        // ランプ本体(傘つき)
+        var lg = ctx.createRadialGradient(lampX, lampY, 2, lampX, lampY, 46);
+        lg.addColorStop(0, "rgba(255,224,150,0.95)");
+        lg.addColorStop(0.35, "rgba(255,196,92,0.5)");
+        lg.addColorStop(1, "rgba(255,196,92,0)");
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.arc(lampX, lampY, 46, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "rgba(230,225,205,0.45)"; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(lampX, 0); ctx.lineTo(lampX, lampY - 14); ctx.stroke();
+        ctx.fillStyle = "#ffd977";
+        ctx.beginPath(); ctx.arc(lampX, lampY, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "rgba(120,84,20,0.85)"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = "rgba(70,52,20,0.9)";
+        ctx.beginPath();
+        ctx.moveTo(lampX - 15, lampY - 6); ctx.lineTo(lampX + 15, lampY - 6); ctx.lineTo(lampX + 6, lampY - 16); ctx.lineTo(lampX - 6, lampY - 16);
+        ctx.closePath(); ctx.fill();
+
+        // 光の中のホコリ
+        dust.forEach(function (d) {
+          var dx = 70 + d.fx * 540 + Math.sin(now * 0.0004 * d.sp + d.ph) * 9;
+          var spread = 30 + d.fx * 300;
+          var dy = lampY + d.fy * spread + Math.cos(now * 0.0006 * d.sp + d.ph) * 6;
+          if (dy < WALL.y + 8 || dy > WALL.y + WALL.h - 8) return;
+          var tw = 0.05 + 0.09 * (0.5 + 0.5 * Math.sin(now * 0.001 * d.sp + d.ph));
+          ctx.fillStyle = "rgba(255,230,170," + tw.toFixed(3) + ")";
+          ctx.beginPath(); ctx.arc(dx, dy, d.r, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // パーティクル
+        particles = particles.filter(function (pt) { return now - pt.born < 900; });
+        particles.forEach(function (pt) {
+          var t = (now - pt.born) / 900;
+          ctx.fillStyle = "rgba(246,205,107," + (1 - t) + ")";
+          ctx.beginPath();
+          ctx.arc(pt.x + pt.vx * t * 60, pt.y + pt.vy * t * 60 - t * 26, 3.2 * (1 - t) + 0.6, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // ビネット
+        var vg = ctx.createRadialGradient(CX, CY, 250, CX, CY, 530);
+        vg.addColorStop(0, "rgba(4,4,18,0)");
+        vg.addColorStop(1, "rgba(4,4,18,0.30)");
+        ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+      }
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      // ---------- メインループ ----------
+      function loop(now) {
+        draw(now);
+        if (state === "playing") {
+          var m = measure(now);
+          var pct = Math.max(0, Math.min(100, Math.round(100 - m.avg * 2.1)));
+          if (pct !== lastMatchShown) {
+            lastMatchShown = pct;
+            matchFill.style.width = pct + "%";
+            matchVal.textContent = pct + "%";
+            if (pct >= 40 && pct < 70) setMessage("だんだん合ってきた…");
+            else if (pct >= 70 && pct < 88) setMessage("近づいてる！");
+            else if (pct >= 88 && pct < 100) setMessage("あと少し！形の向きと伸びも見て");
+            else if (pct < 40 && stageElapsed > 2) setMessage("ドラッグかスライダーで影を動かそう", true);
+            if (pct >= 85 && now - lastBlipAt > 700) { lastBlipAt = now; blip(660 + pct * 3); }
+          }
+          stageElapsed = (now - stageStartAt) / 1000;
+          var tot = totalElapsed + stageElapsed;
+          timeVal.textContent = tot.toFixed(1) + " 秒";
+          timeFill.style.width = Math.min(100, tot / 900 * 100) + "%";
+
+          // 吸着＆クリア判定(位置・回転・伸び・モーフ全部込み)。後半ほど判定はシビア
+          var lv = LEVELS[stageIdx];
+          if (m.avg <= lv.tolAvg * 0.85) {
+            theta = lv.theta; phi = lv.phi; syncControls();
+            m = measure(now);
+          }
+          if (m.avg <= lv.tolAvg && m.max <= lv.tolMax) onStageClear(now);
+        }
+        requestAnimationFrame(loop);
+      }
+
+      function onStageClear(now) {
+        state = "stageclear";
+        clearFxAt = now;
+        totalElapsed += stageElapsed;
+        chime();
+        var lv = LEVELS[stageIdx];
+        lv.pieces.forEach(function (p) {
+          for (var k = 0; k < 5; k++) {
+            particles.push({ x: CX + p.tx + (Math.random() - 0.5) * p.r, y: CY + p.ty + (Math.random() - 0.5) * p.r, vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, born: now + Math.random() * 200 });
+          }
+        });
+        matchFill.style.width = "100%"; matchVal.textContent = "100%";
+        setMessage("「" + lv.name + "」の影が完成！");
+        setTimeout(function () {
+          if (stageIdx < LEVELS.length - 1) {
+            el("clearText").textContent = "ステージ" + (stageIdx + 1) + "「" + lv.name + "」クリア！ タイム " + stageElapsed.toFixed(1) + " 秒";
+            el("nextBtn").textContent = "次のステージへ";
+            el("clearOverlay").hidden = false;
+          } else {
+            showGoal();
+          }
+        }, 950);
+      }
+
+      function showGoal() {
+        state = "allclear";
+        var score = totalElapsed + hints * 20;
+        finalRank = score <= 420 ? "S" : score <= 650 ? "A" : score <= 950 ? "B" : "C";
+        el("rankText").textContent = finalRank;
+        el("goalText").innerHTML = "合計タイム " + totalElapsed.toFixed(1) + " 秒／ヒント " + hints + " 回<br />光と影の名人だね。" ;
+        el("goalOverlay").hidden = false;
+        fanfare();
+      }
+
+      // ---------- 入力 ----------
+      function clampAngles() {
+        theta = Math.max(-85, Math.min(85, theta));
+        phi = Math.max(-30, Math.min(30, phi));
+      }
+      var dragging = false, lastPX = 0, lastPY = 0;
+      canvas.addEventListener("pointerdown", function (e) {
+        if (state !== "playing") return;
+        dragging = true; lastPX = e.clientX; lastPY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener("pointermove", function (e) {
+        if (!dragging || state !== "playing") return;
+        var rect = canvas.getBoundingClientRect();
+        theta += (e.clientX - lastPX) * (150 / rect.width);
+        phi += (e.clientY - lastPY) * (80 / rect.height);
+        lastPX = e.clientX; lastPY = e.clientY;
+        clampAngles(); syncControls();
+      });
+      ["pointerup", "pointercancel"].forEach(function (ev) {
+        canvas.addEventListener(ev, function () { dragging = false; });
+      });
+      rotSlider.addEventListener("input", function () { if (state === "playing") { theta = parseFloat(rotSlider.value); syncControls(); } });
+      lampSlider.addEventListener("input", function () { if (state === "playing") { phi = parseFloat(lampSlider.value); syncControls(); } });
+      window.addEventListener("keydown", function (e) {
+        if (state !== "playing") return;
+        var step = e.shiftKey ? 2.5 : 0.8;
+        if (e.key === "ArrowLeft") theta -= step;
+        else if (e.key === "ArrowRight") theta += step;
+        else if (e.key === "ArrowUp") phi += step;
+        else if (e.key === "ArrowDown") phi -= step;
+        else return;
+        e.preventDefault(); clampAngles(); syncControls();
+      });
+
+      el("startBtn").addEventListener("click", function () {
+        el("titleOverlay").hidden = true;
+        state = "playing";
+        hints = 0; totalElapsed = 0;
+        loadStage(0);
+        startBgm();
+      });
+      el("nextBtn").addEventListener("click", function () {
+        el("clearOverlay").hidden = true;
+        state = "playing";
+        loadStage(stageIdx + 1);
+      });
+      el("againBtn").addEventListener("click", function () {
+        el("goalOverlay").hidden = true;
+        state = "playing";
+        hints = 0; totalElapsed = 0;
+        loadStage(0);
+      });
+      el("resetBtn").addEventListener("click", function () {
+        if (state !== "playing" && state !== "stageclear") return;
+        el("clearOverlay").hidden = true;
+        state = "playing";
+        loadStage(stageIdx);
+      });
+      el("hintBtn").addEventListener("click", function () {
+        if (state !== "playing") return;
+        hints++;
+        ghostUntil = performance.now() + 1400;
+        setMessage("お題が光った！ あの形に影を重ねよう（ヒント " + hints + " 回）");
+        blip(880);
+      });
+      el("copyBtn").addEventListener("click", function () {
+        var text = "「光と影のパズル」で全" + LEVELS.length + "ステージクリア！ 合計タイム " + totalElapsed.toFixed(1) + " 秒／ランク " + finalRank + " でした。円錐の影が三角にも丸にもなる、後半はゆらぐ影まであるパズルです。 #光と影のパズル";
+        var btn = el("copyBtn");
+        function done() {
+          btn.textContent = "コピーしたよ！Xに貼ってね";
+          setTimeout(function () { btn.textContent = "結果をコピーしてXに貼る"; }, 2600);
+        }
+        done(); // フィードバックは先に出す(クリップボード許可待ちで遅れないように)
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+        } else { fallbackCopy(text); done(); }
+      });
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      // ---------- サウンド(WebAudio) ----------
+      var AC = null, bgmOn = true, bgmTimer = null, bgmStep = 0;
+      function audio() {
+        if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+        if (AC && AC.state === "suspended") AC.resume();
+        return AC;
+      }
+      function tone(freq, t, dur, vol, type) {
+        var ac = audio(); if (!ac) return;
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = type || "sine"; o.frequency.value = freq;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t); o.stop(t + dur + 0.05);
+      }
+      function blip(freq) { var ac = audio(); if (!ac || !bgmOn) return; tone(freq, ac.currentTime, 0.35, 0.05); }
+      function chime() {
+        var ac = audio(); if (!ac) return;
+        [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(f, ac.currentTime + i * 0.09, 0.7, 0.09); });
+      }
+      function fanfare() {
+        var ac = audio(); if (!ac) return;
+        [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, i) { tone(f, ac.currentTime + i * 0.11, 0.9, 0.09); });
+      }
+      // オルゴール風BGM: 16ステップのループ
+      var MELODY = [659.25, 783.99, 1046.5, 783.99, 880, 659.25, 587.33, 659.25, 523.25, 587.33, 659.25, 587.33, 493.88, 587.33, 523.25, 0];
+      var BASS = [130.81, 0, 0, 0, 174.61, 0, 0, 0, 196, 0, 0, 0, 164.81, 0, 0, 0];
+      function startBgm() {
+        if (!bgmOn || bgmTimer) return;
+        var ac = audio(); if (!ac) return;
+        bgmTimer = setInterval(function () {
+          if (!bgmOn) return;
+          var t = ac.currentTime + 0.05;
+          var f = MELODY[bgmStep % 16];
+          if (f) { tone(f, t, 0.9, 0.055); tone(f * 2, t, 0.4, 0.014); }
+          var b = BASS[bgmStep % 16];
+          if (b) tone(b, t, 1.4, 0.05, "triangle");
+          bgmStep++;
+        }, 340);
+      }
+      el("bgmBtn").addEventListener("click", function () {
+        bgmOn = !bgmOn;
+        el("bgmBtn").textContent = bgmOn ? "♪ BGM：オン" : "♪ BGM：オフ";
+        if (bgmOn) startBgm();
+      });
+
+      // 初期表示
+      loadStage(0);
+      state = "title";
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>

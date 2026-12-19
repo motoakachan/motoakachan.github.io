@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>猫の肉球ぷにぷに限界チャレンジ</title>
+<meta name="description" content="猫の肉球を長押しでぷにぷに。表情を読んで、噛まれるギリギリで離すチキンレース。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; padding:0; }
+  body {
+    font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif;
+    background:
+      radial-gradient(circle at 12% 18%, rgba(255,255,255,.75) 0 26px, transparent 27px),
+      radial-gradient(circle at 88% 12%, rgba(255,255,255,.6) 0 18px, transparent 19px),
+      radial-gradient(circle at 82% 78%, rgba(255,255,255,.55) 0 30px, transparent 31px),
+      radial-gradient(circle at 6% 86%, rgba(255,255,255,.5) 0 16px, transparent 17px),
+      linear-gradient(180deg, #bdeef2 0%, #ffe3ee 58%, #fff3d6 100%);
+    background-attachment: fixed;
+    color:#4a2c3a;
+    min-height:100dvh;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    overflow-x:hidden;
+  }
+  .wrap { max-width:520px; margin:0 auto; padding:14px 16px 28px; position:relative; }
+
+  /* HUD */
+  .hud { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  .chip {
+    background:rgba(255,255,255,.88); border:3px solid #4a2c3a; border-radius:999px;
+    padding:4px 14px; font-weight:900; font-size:15px; box-shadow:0 3px 0 #4a2c3a;
+    white-space:nowrap;
+  }
+  .chip.score { margin-left:auto; color:#e5487c; font-size:17px; }
+  .mute {
+    width:44px; height:44px; flex:0 0 44px; border-radius:50%;
+    border:3px solid #4a2c3a; background:#fff; box-shadow:0 3px 0 #4a2c3a;
+    font-size:19px; cursor:pointer; font-family:inherit; line-height:1;
+  }
+  .mute:active { transform:translateY(2px); box-shadow:0 1px 0 #4a2c3a; }
+
+  h1 {
+    text-align:center; margin:8px 0 2px; font-size:clamp(26px,7.4vw,38px);
+    font-weight:900; line-height:1.25; letter-spacing:.02em;
+    text-shadow:2px 2px 0 #fff, -2px 2px 0 #fff, 2px -2px 0 #fff, -2px -2px 0 #fff;
+  }
+  h1 .pink { color:#e5487c; }
+  .tagline { text-align:center; font-weight:700; font-size:15px; margin:2px 0 8px; color:#7a4a5e; }
+
+  /* Stage */
+  .stage { position:relative; }
+  .stage.shake { animation:shake .45s ease-in-out; }
+  @keyframes shake {
+    0%,100%{transform:translate(0,0)} 15%{transform:translate(-9px,3px) rotate(-1.2deg)}
+    35%{transform:translate(8px,-3px) rotate(1.2deg)} 55%{transform:translate(-6px,-2px)}
+    75%{transform:translate(5px,2px)}
+  }
+  .bubble {
+    position:absolute; top:2%; right:0; z-index:5; max-width:56%;
+    background:#fff; border:3px solid #4a2c3a; border-radius:18px;
+    padding:7px 13px; font-weight:900; font-size:clamp(16px,4.6vw,21px);
+    box-shadow:0 3px 0 #4a2c3a; min-height:44px; display:flex; align-items:center;
+  }
+  .bubble::after {
+    content:""; position:absolute; left:16px; bottom:-13px; width:16px; height:16px;
+    background:#fff; border-right:3px solid #4a2c3a; border-bottom:3px solid #4a2c3a;
+    transform:rotate(48deg) skew(12deg,12deg); border-bottom-right-radius:4px;
+  }
+  .bubble.danger { background:#ffe1e1; color:#c81e3a; animation:bubblePulse .32s infinite alternate; }
+  @keyframes bubblePulse { from{transform:scale(1)} to{transform:scale(1.07) rotate(-1deg)} }
+
+  svg.cat { display:block; width:min(76vw,350px); margin:0 auto; overflow:visible; }
+  .wrap.playing h1, .wrap.playing .tagline { display:none; }
+  .fur { fill:var(--fur,#f7a94b); }
+  .fur-dark { fill:var(--fur-dark,#dd8431); }
+  .belly { fill:var(--belly,#fff3e2); }
+  .inner-ear { fill:#ffb3c8; }
+  .outline { stroke:#4a2c3a; stroke-width:5; stroke-linejoin:round; stroke-linecap:round; }
+  .ear { transition:transform .25s ease; transform-box:fill-box; }
+  .ear-l { transform-origin:85% 90%; } .ear-r { transform-origin:15% 90%; }
+  .stage[data-mood="2"] .ear-l { transform:rotate(-16deg); }
+  .stage[data-mood="2"] .ear-r { transform:rotate(16deg); }
+  .stage[data-mood="3"] .ear-l, .stage[data-mood="bite"] .ear-l { transform:rotate(-38deg) translateY(6px); }
+  .stage[data-mood="3"] .ear-r, .stage[data-mood="bite"] .ear-r { transform:rotate(38deg) translateY(6px); }
+  .tail { transform-box:fill-box; transform-origin:8% 92%; animation:wag 2.6s ease-in-out infinite alternate; }
+  .stage[data-mood="2"] .tail { animation-duration:.8s; }
+  .stage[data-mood="3"] .tail { animation-duration:.28s; }
+  @keyframes wag { from{transform:rotate(-5deg)} to{transform:rotate(9deg)} }
+  .body-breathe { animation:breathe 2.8s ease-in-out infinite alternate; transform-box:fill-box; transform-origin:50% 100%; }
+  @keyframes breathe { from{transform:scale(1,1)} to{transform:scale(1.012,1.02)} }
+  .stage[data-mood="3"] .body-breathe { animation:tremble .09s linear infinite; }
+  @keyframes tremble { 0%{transform:translate(0,0)} 50%{transform:translate(1.6px,-1px)} 100%{transform:translate(-1.6px,1px)} }
+  .face-part { display:none; }
+  .stage[data-mood="0"] .mood-0, .stage[data-mood="1"] .mood-1,
+  .stage[data-mood="2"] .mood-2, .stage[data-mood="3"] .mood-3,
+  .stage[data-mood="bite"] .mood-bite, .stage[data-mood="happy"] .mood-happy { display:block; }
+  .blush { opacity:.75; transition:opacity .3s; }
+  .stage[data-mood="2"] .blush, .stage[data-mood="3"] .blush, .stage[data-mood="bite"] .blush { opacity:0; }
+  .vein { display:none; }
+  .stage[data-mood="3"] .vein, .stage[data-mood="bite"] .vein { display:block; animation:veinPop .3s infinite alternate; transform-box:fill-box; transform-origin:center; }
+  @keyframes veinPop { from{transform:scale(1)} to{transform:scale(1.22)} }
+
+  /* Paw button */
+  .paw-zone { position:relative; text-align:center; margin-top:-6px; }
+  .paw-btn {
+    position:relative; display:inline-block; width:min(64vw,268px); aspect-ratio:1/.82;
+    background:none; border:none; padding:0; cursor:pointer; font-family:inherit;
+    touch-action:none; outline:none; -webkit-touch-callout:none;
+  }
+  .paw-btn:focus-visible { outline:4px dashed #e5487c; outline-offset:6px; border-radius:40px; }
+  .paw-btn svg { width:100%; height:100%; overflow:visible; display:block; }
+  .paw-main { fill:var(--pad,#ff8fab); stroke:#4a2c3a; stroke-width:6; transition:fill .3s; }
+  .paw-toe { fill:var(--pad,#ff8fab); stroke:#4a2c3a; stroke-width:5.5; transition:fill .3s; }
+  .paw-shine { fill:rgba(255,255,255,.55); }
+  .paw-inner { transform-box:fill-box; transform-origin:50% 88%; }
+  .holding .paw-inner { animation:squish .42s ease-in-out infinite; }
+  @keyframes squish {
+    0%,100%{transform:scale(1,1)} 45%{transform:scale(1.13,.8)} 70%{transform:scale(.96,1.05)}
+  }
+  .paw-btn.idle-pulse .paw-inner { animation:idlePulse 1.15s ease-in-out infinite; }
+  @keyframes idlePulse { 0%,100%{transform:scale(1,1)} 50%{transform:scale(1.05,.94)} }
+  .paw-label {
+    position:absolute; inset:auto 0 16% 0; text-align:center; pointer-events:none;
+    font-weight:900; font-size:clamp(19px,5.4vw,25px); color:#fff;
+    text-shadow:2px 2px 0 rgba(74,44,58,.55), -1px -1px 0 rgba(74,44,58,.35);
+    letter-spacing:.06em;
+  }
+  .holding .paw-label { animation:labelBlink .5s infinite alternate; }
+  @keyframes labelBlink { from{opacity:1} to{opacity:.55} }
+
+  .particle {
+    position:absolute; z-index:6; pointer-events:none; font-weight:900; white-space:nowrap;
+    animation:floatUp 1s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0%{opacity:0; transform:translate(-50%,0) scale(.6) rotate(var(--rot,0deg));}
+    18%{opacity:1;}
+    100%{opacity:0; transform:translate(calc(-50% + var(--dx,0px)),-120px) scale(1.25) rotate(var(--rot,0deg));}
+  }
+
+  .round-points {
+    text-align:center; font-weight:900; font-size:clamp(28px,8vw,40px); color:#e5487c;
+    min-height:44px; line-height:1.2;
+    text-shadow:2px 2px 0 #fff, -2px 2px 0 #fff, 2px -2px 0 #fff, -2px -2px 0 #fff;
+  }
+  .round-points small { font-size:.45em; color:#7a4a5e; }
+  .hint { text-align:center; font-weight:700; color:#7a4a5e; min-height:26px; font-size:15.5px; margin:0 6px; }
+
+  /* Panels */
+  .panel {
+    background:rgba(255,255,255,.94); border:3.5px solid #4a2c3a; border-radius:24px;
+    box-shadow:0 6px 0 #4a2c3a; padding:18px 18px 20px; margin-top:12px; text-align:center;
+  }
+  .panel h2 { margin:0 0 8px; font-size:24px; font-weight:900; }
+  .panel p { margin:6px 0; font-weight:700; line-height:1.65; font-size:15.5px; }
+  .howto { text-align:left; margin:12px auto 4px; max-width:380px; padding:0; list-style:none; }
+  .howto li { font-weight:700; line-height:1.55; padding:7px 0 7px 34px; position:relative; font-size:15.5px; }
+  .howto li::before {
+    content:attr(data-n); position:absolute; left:0; top:6px; width:25px; height:25px;
+    background:#ff8fab; color:#fff; border:2.5px solid #4a2c3a; border-radius:50%;
+    font-weight:900; font-size:14px; display:flex; align-items:center; justify-content:center;
+  }
+  .cat-cards { display:flex; gap:8px; margin:14px 0 4px; }
+  .cat-card {
+    flex:1; border:3px solid #4a2c3a; border-radius:16px; padding:9px 4px 8px; font-weight:900;
+  }
+  .cat-card .dot { width:26px; height:26px; border-radius:50%; border:3px solid #4a2c3a; margin:0 auto 4px; }
+  .cat-card .nm { font-size:15px; } .cat-card .ps { font-size:12.5px; color:#7a4a5e; font-weight:700; }
+  .cat-card .mult { font-size:12.5px; color:#e5487c; }
+
+  .big-btn {
+    display:inline-block; margin-top:14px; min-height:58px; padding:13px 34px;
+    font-family:inherit; font-size:20px; font-weight:900; color:#fff; cursor:pointer;
+    background:#e5487c; border:3.5px solid #4a2c3a; border-radius:999px;
+    box-shadow:0 5px 0 #4a2c3a; letter-spacing:.04em;
+  }
+  .big-btn:active { transform:translateY(4px); box-shadow:0 1px 0 #4a2c3a; }
+  .sub-btn {
+    display:inline-block; margin:10px 4px 0; min-height:50px; padding:10px 22px;
+    font-family:inherit; font-size:16.5px; font-weight:900; color:#4a2c3a; cursor:pointer;
+    background:#fff; border:3px solid #4a2c3a; border-radius:999px; box-shadow:0 4px 0 #4a2c3a;
+  }
+  .sub-btn:active { transform:translateY(3px); box-shadow:0 1px 0 #4a2c3a; }
+  .sub-btn.x { background:#222; color:#fff; }
+
+  .result-big { font-size:clamp(34px,10vw,48px); font-weight:900; color:#e5487c; line-height:1.15; margin:2px 0; }
+  .result-big.bite { color:#c81e3a; }
+  .bonus-tag {
+    display:inline-block; background:#ffd24d; border:3px solid #4a2c3a; border-radius:999px;
+    padding:3px 16px; font-weight:900; font-size:16px; box-shadow:0 3px 0 #4a2c3a;
+    transform:rotate(-2deg); margin:4px 0;
+  }
+  .breakdown { margin:12px auto 2px; max-width:360px; text-align:left; }
+  .breakdown .row {
+    display:flex; justify-content:space-between; font-weight:800; font-size:16px;
+    padding:8px 4px; border-bottom:2.5px dashed #f3c3d4;
+  }
+  .breakdown .row:last-child { border-bottom:none; }
+  .rank { font-size:clamp(28px,8.4vw,40px); font-weight:900; color:#e5487c; margin:4px 0 0; line-height:1.25; }
+  .copied { color:#1c9d6c; font-weight:900; min-height:24px; margin-top:8px; font-size:15px; }
+  .hidden { display:none !important; }
+
+  .gabu {
+    position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center;
+    pointer-events:none; opacity:0;
+  }
+  .gabu span {
+    font-size:clamp(64px,20vw,120px); font-weight:900; color:#c81e3a; letter-spacing:.02em;
+    text-shadow:4px 4px 0 #fff, -4px 4px 0 #fff, 4px -4px 0 #fff, -4px -4px 0 #fff, 0 8px 0 rgba(74,44,58,.35);
+    transform:rotate(-7deg) scale(.4);
+  }
+  .gabu.show { opacity:1; }
+  .gabu.show span { animation:gabuPop .8s cubic-bezier(.2,1.6,.4,1) forwards; }
+  @keyframes gabuPop { 0%{transform:rotate(-7deg) scale(.4)} 45%{transform:rotate(-7deg) scale(1.18)} 100%{transform:rotate(-7deg) scale(1)} }
+  .flash { position:fixed; inset:0; background:rgba(255,60,80,.28); z-index:39; pointer-events:none; opacity:0; transition:opacity .5s; }
+  .flash.show { opacity:1; transition:opacity .05s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tail, .body-breathe, .paw-btn.idle-pulse .paw-inner { animation:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="hud">
+    <div class="chip" id="roundChip">🐾 全3ラウンド</div>
+    <div class="chip score" id="scoreChip">合計 0点</div>
+    <button class="mute" id="muteBtn" aria-label="音のオン・オフ">🔊</button>
+  </div>
+
+  <h1>猫の肉球<span class="pink">ぷにぷに</span><br>限界チャレンジ</h1>
+  <p class="tagline">噛まれる直前まで、ぷにり続けろ。</p>
+
+  <div class="stage" id="stage" data-mood="0">
+    <div class="bubble" id="bubble">にゃ〜ん♪</div>
+    <svg class="cat" viewBox="0 0 400 330" role="img" aria-label="猫">
+      <!-- tail -->
+      <g class="tail">
+        <path class="fur outline" d="M318 292 C 372 282, 392 224, 366 178 C 356 160, 334 164, 338 184 C 344 220, 332 254, 300 264 Z"/>
+        <path class="fur-dark" d="M366 178 C 356 160, 334 164, 338 184 C 340 196, 340 208, 338 220 L 362 214 C 364 200, 366 188, 366 178 Z"/>
+      </g>
+      <g class="body-breathe">
+        <!-- ears -->
+        <g class="ear ear-l">
+          <path class="fur outline" d="M96 108 L78 26 Q76 14 88 20 L158 56 Q166 60 162 70 L132 116 Z"/>
+          <path class="inner-ear" d="M100 92 L92 42 L138 66 L120 100 Z"/>
+        </g>
+        <g class="ear ear-r">
+          <path class="fur outline" d="M304 108 L322 26 Q324 14 312 20 L242 56 Q234 60 238 70 L268 116 Z"/>
+          <path class="inner-ear" d="M300 92 L308 42 L262 66 L280 100 Z"/>
+        </g>
+        <!-- body -->
+        <ellipse class="fur outline" cx="200" cy="272" rx="118" ry="56"/>
+        <ellipse class="belly" cx="200" cy="288" rx="66" ry="36"/>
+        <!-- front legs -->
+        <path class="fur outline" d="M118 262 q-6 40 14 52 l34 0 q10-26 2-52 Z"/>
+        <path class="fur outline" d="M282 262 q6 40-14 52 l-34 0 q-10-26-2-52 Z"/>
+        <!-- head -->
+        <ellipse class="fur outline" cx="200" cy="158" rx="122" ry="102"/>
+        <!-- stripes -->
+        <path class="fur-dark" d="M168 62 q4 18 0 30 l14 0 q-3-14-1-30 Z"/>
+        <path class="fur-dark" d="M196 56 q3 18 0 32 l14 0 q-3-15-1-32 Z"/>
+        <path class="fur-dark" d="M224 62 q3 16 0 28 l13 0 q-3-13-1-28 Z"/>
+        <!-- muzzle -->
+        <ellipse class="belly" cx="200" cy="206" rx="52" ry="36"/>
+        <!-- blush -->
+        <ellipse class="blush" cx="104" cy="196" rx="20" ry="11" fill="#ff9ebb"/>
+        <ellipse class="blush" cx="296" cy="196" rx="20" ry="11" fill="#ff9ebb"/>
+        <!-- nose -->
+        <path d="M188 188 Q200 182 212 188 Q208 200 200 201 Q192 200 188 188Z" fill="#ff7d9c" stroke="#4a2c3a" stroke-width="3.5" stroke-linejoin="round"/>
+
+        <!-- mood 0: calm -->
+        <g class="face-part mood-0" fill="none" stroke="#4a2c3a" stroke-width="6" stroke-linecap="round">
+          <path d="M118 152 q16 -14 32 0"/>
+          <path d="M250 152 q16 -14 32 0"/>
+          <path d="M200 201 q0 10 -12 12 M200 201 q0 10 12 12" stroke-width="5"/>
+        </g>
+        <!-- mood 1: notice -->
+        <g class="face-part mood-1">
+          <circle cx="134" cy="150" r="11" fill="#4a2c3a"/><circle cx="266" cy="150" r="11" fill="#4a2c3a"/>
+          <circle cx="138" cy="146" r="3.6" fill="#fff"/><circle cx="270" cy="146" r="3.6" fill="#fff"/>
+          <ellipse cx="200" cy="214" rx="8" ry="10" fill="#8a4a5e" stroke="#4a2c3a" stroke-width="4"/>
+        </g>
+        <!-- mood 2: annoyed -->
+        <g class="face-part mood-2">
+          <path d="M112 128 l42 12 M288 128 l-42 12" stroke="#4a2c3a" stroke-width="7" stroke-linecap="round"/>
+          <path d="M118 158 q16 -8 32 0 M250 158 q16 -8 32 0" fill="none" stroke="#4a2c3a" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="134" cy="162" r="6" fill="#4a2c3a"/><circle cx="266" cy="162" r="6" fill="#4a2c3a"/>
+          <path d="M178 220 q11 -8 22 0 q11 8 22 0" fill="none" stroke="#4a2c3a" stroke-width="5.5" stroke-linecap="round"/>
+        </g>
+        <!-- mood 3: about to bite -->
+        <g class="face-part mood-3">
+          <path d="M108 122 l48 18 M292 122 l-48 18" stroke="#4a2c3a" stroke-width="8" stroke-linecap="round"/>
+          <circle cx="136" cy="158" r="13" fill="#fff" stroke="#4a2c3a" stroke-width="5"/>
+          <circle cx="264" cy="158" r="13" fill="#fff" stroke="#4a2c3a" stroke-width="5"/>
+          <circle cx="136" cy="160" r="5" fill="#4a2c3a"/><circle cx="264" cy="160" r="5" fill="#4a2c3a"/>
+          <path d="M164 214 Q200 198 236 214 Q232 240 200 242 Q168 240 164 214Z" fill="#7a2438" stroke="#4a2c3a" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M176 210 l8 14 l8 -12 M208 212 l8 12 l8 -14" fill="#fff" stroke="#4a2c3a" stroke-width="3.5" stroke-linejoin="round"/>
+        </g>
+        <!-- mood bite -->
+        <g class="face-part mood-bite">
+          <path d="M112 140 l40 26 M152 140 l-40 26 M248 140 l40 26 M288 140 l-40 26" stroke="#4a2c3a" stroke-width="8" stroke-linecap="round"/>
+          <path d="M158 206 Q200 192 242 206 L236 238 Q200 252 164 238 Z" fill="#7a2438" stroke="#4a2c3a" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M168 202 l9 18 l9 -16 M196 200 l9 18 l9 -18 M224 202 l8 16 l9 -18" fill="#fff" stroke="#4a2c3a" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M176 242 l8 -14 l8 13 M208 242 l8 -13 l8 14" fill="#fff" stroke="#4a2c3a" stroke-width="3.5" stroke-linejoin="round"/>
+        </g>
+        <!-- mood happy (released safely) -->
+        <g class="face-part mood-happy" fill="none" stroke="#4a2c3a" stroke-linecap="round">
+          <path d="M116 156 q18 -18 36 0" stroke-width="7"/>
+          <path d="M248 156 q18 -18 36 0" stroke-width="7"/>
+          <path d="M176 206 Q200 228 224 206" stroke-width="6"/>
+        </g>
+        <!-- anger vein -->
+        <g class="vein" stroke="#e5487c" stroke-width="7" stroke-linecap="round" fill="none">
+          <path d="M312 84 q14 -4 18 -18 M312 84 q16 2 24 -8 M312 84 q4 14 -6 24 M312 84 q-12 8 -24 4"/>
+        </g>
+        <!-- whiskers -->
+        <g stroke="#4a2c3a" stroke-width="3.5" stroke-linecap="round" opacity=".55">
+          <path d="M96 196 L52 188 M98 212 L56 218"/>
+          <path d="M304 196 L348 188 M302 212 L344 218"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="round-points" id="roundPoints"></div>
+
+  <div class="paw-zone" id="pawZone">
+    <button class="paw-btn idle-pulse" id="pawBtn" aria-label="肉球を長押し">
+      <svg viewBox="0 0 300 246" aria-hidden="true">
+        <g class="paw-inner">
+          <ellipse class="paw-toe" cx="52" cy="92" rx="34" ry="46" transform="rotate(-24 52 92)"/>
+          <ellipse class="paw-toe" cx="112" cy="52" rx="37" ry="50" transform="rotate(-8 112 52)"/>
+          <ellipse class="paw-toe" cx="188" cy="52" rx="37" ry="50" transform="rotate(8 188 52)"/>
+          <ellipse class="paw-toe" cx="248" cy="92" rx="34" ry="46" transform="rotate(24 248 92)"/>
+          <path class="paw-main" d="M150 104 C 96 104, 58 140, 58 182 C 58 220, 96 240, 150 240 C 204 240, 242 220, 242 182 C 242 140, 204 104, 150 104 Z"/>
+          <ellipse class="paw-shine" cx="112" cy="150" rx="34" ry="18" transform="rotate(-18 112 150)"/>
+        </g>
+      </svg>
+      <span class="paw-label" id="pawLabel">ぷにぷに</span>
+    </button>
+  </div>
+  <p class="hint" id="hint">肉球を長押ししてぷにぷにしよう！</p>
+
+  <!-- Title panel -->
+  <section class="panel" id="titlePanel">
+    <h2>あそびかた</h2>
+    <ul class="howto">
+      <li data-n="1">肉球を<b>長押し</b>すると、ぷにぷにできて点数が増えるよ</li>
+      <li data-n="2">でも猫には<b>我慢の限界</b>があって、超えると<b>ガブッ！</b>そのラウンドは0点</li>
+      <li data-n="3">表情・耳・しっぽを読んで、<b>限界ギリギリで離す</b>と大ボーナス！</li>
+    </ul>
+    <div class="cat-cards">
+      <div class="cat-card" style="background:#fff1de"><div class="dot" style="background:#f7a94b"></div><div class="nm">1匹目・まる</div><div class="ps">おっとり</div><div class="mult">点数 ×1</div></div>
+      <div class="cat-card" style="background:#eef0ff"><div class="dot" style="background:#9aa3b8"></div><div class="nm">2匹目・そら</div><div class="ps">気まぐれ</div><div class="mult">点数 ×1.5</div></div>
+      <div class="cat-card" style="background:#ffe9ee"><div class="dot" style="background:#4a4a5e"></div><div class="nm">3匹目・くろ</div><div class="ps">短気</div><div class="mult">点数 ×2.5</div></div>
+    </div>
+    <button class="big-btn" id="startBtn">スタート！</button>
+  </section>
+
+  <!-- Round result panel -->
+  <section class="panel hidden" id="resultPanel">
+    <h2 id="resultTitle">セーフ！</h2>
+    <div id="bonusSlot"></div>
+    <div class="result-big" id="resultScore">0点</div>
+    <p id="resultMsg"></p>
+    <button class="big-btn" id="nextBtn">次の猫へ</button>
+  </section>
+
+  <!-- Final panel -->
+  <section class="panel hidden" id="finalPanel">
+    <h2>結果発表</h2>
+    <div class="result-big" id="finalScore">0点</div>
+    <div class="rank" id="finalRank"></div>
+    <p id="finalMsg"></p>
+    <div class="breakdown" id="breakdown"></div>
+    <button class="big-btn" id="retryBtn">もう一度ぷにる</button><br>
+    <button class="sub-btn x" id="shareBtn">𝕏 でシェア</button>
+    <button class="sub-btn" id="copyBtn">結果をコピー</button>
+    <div class="copied" id="copiedMsg"></div>
+  </section>
+</div>
+
+<div class="flash" id="flash"></div>
+<div class="gabu" id="gabu"><span>ガブッ！</span></div>
+
+<script>
+(function(){
+  "use strict";
+  var CATS = [
+    { name:"まる", personality:"おっとり", fur:"#f7a94b", furDark:"#dd8431", belly:"#fff3e2", pad:"#ff8fab",
+      limitMin:4.5, limitMax:8.0, mult:1,
+      lines:["にゃ〜ん♪","ん…？","うー…","シャーッ寸前！！"] },
+    { name:"そら", personality:"気まぐれ", fur:"#9aa3b8", furDark:"#767f96", belly:"#f2f4fa", pad:"#ff9eb5",
+      limitMin:3.0, limitMax:6.5, mult:1.5,
+      lines:["…にゃ？","にゃっ！？","ううー…","シャーッ！！"] },
+    { name:"くろ", personality:"短気", fur:"#4a4a5e", furDark:"#33333f", belly:"#cfd2e0", pad:"#ff7d9c",
+      limitMin:2.0, limitMax:4.8, mult:2.5,
+      lines:["…","にゃ？","うーー…","シャーッ寸前！！"] }
+  ];
+  var RANKS = [
+    { min:2600, title:"猫に愛されし者", msg:"限界の向こう側を知る者。猫たちがあなたを認めた。" },
+    { min:1800, title:"肉球マイスター", msg:"ギリギリの見極め、見事。肉球界の達人です。" },
+    { min:1000, title:"肉球ハンター", msg:"なかなかの読み。あと一歩攻めれば達人の域。" },
+    { min:400,  title:"ぷにぷに初心者", msg:"まずは安全第一。表情をよく見て攻めてみよう。" },
+    { min:0,    title:"即ガブられ", msg:"肉球の誘惑に勝てなかった…。次こそギリギリを狙おう！" }
+  ];
+
+  var stage = document.getElementById("stage");
+  var bubble = document.getElementById("bubble");
+  var pawBtn = document.getElementById("pawBtn");
+  var pawLabel = document.getElementById("pawLabel");
+  var pawZone = document.getElementById("pawZone");
+  var hint = document.getElementById("hint");
+  var roundPoints = document.getElementById("roundPoints");
+  var roundChip = document.getElementById("roundChip");
+  var scoreChip = document.getElementById("scoreChip");
+  var titlePanel = document.getElementById("titlePanel");
+  var resultPanel = document.getElementById("resultPanel");
+  var finalPanel = document.getElementById("finalPanel");
+
+  var state = "title"; // title | ready | holding | result | final
+  var round = 0, total = 0, results = [];
+  var limit = 5, thresholds = [0.4,0.65,0.85], startAt = 0, rafId = null;
+  var mood = 0, lastPuniAt = 0, activePointer = null, keyHeld = false;
+  var muted = false, audioCtx = null;
+
+  function rand(a,b){ return a + Math.random()*(b-a); }
+
+  /* ---------- sound ---------- */
+  function ensureAudio(){
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function tone(freq, dur, type, vol, slideTo){
+    if (muted || !audioCtx) return;
+    var t = audioCtx.currentTime;
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(vol || 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function popSound(ratio){ tone(420 + ratio*520, 0.11, "sine", 0.14, 240 + ratio*300); }
+  function growlSound(){ tone(110, 0.35, "sawtooth", 0.05, 82); }
+  function biteSound(){ tone(700, 0.16, "square", 0.14, 120); setTimeout(function(){ tone(240,0.22,"square",0.12,70); }, 90); }
+  function chimeSound(big){
+    tone(880, 0.16, "sine", 0.13); setTimeout(function(){ tone(1174,0.2,"sine",0.13); },110);
+    if (big) setTimeout(function(){ tone(1568,0.32,"sine",0.15); },230);
+  }
+  document.getElementById("muteBtn").addEventListener("click", function(){
+    muted = !muted;
+    this.textContent = muted ? "🔇" : "🔊";
+    if (!muted) ensureAudio();
+  });
+
+  /* ---------- particles ---------- */
+  var PUNI = ["ぷにっ","ぷにぷに","もちっ","ぷに〜","♥","♥"];
+  function spawnParticle(ratio){
+    var el = document.createElement("div");
+    el.className = "particle";
+    var heart = Math.random() < 0.4;
+    el.textContent = heart ? "♥" : PUNI[Math.floor(Math.random()*4)];
+    el.style.color = heart ? "#ff5d8f" : (ratio > 0.8 ? "#c81e3a" : "#e5487c");
+    el.style.fontSize = (heart ? rand(22,36) : rand(17,25)) + "px";
+    el.style.left = rand(28,72) + "%";
+    el.style.top = rand(6,30) + "%";
+    el.style.setProperty("--dx", rand(-70,70) + "px");
+    el.style.setProperty("--rot", rand(-16,16) + "deg");
+    pawZone.appendChild(el);
+    setTimeout(function(){ el.remove(); }, 1050);
+  }
+
+  /* ---------- cat / mood ---------- */
+  function applyCat(cat){
+    var r = document.documentElement.style;
+    r.setProperty("--fur", cat.fur);
+    r.setProperty("--fur-dark", cat.furDark);
+    r.setProperty("--belly", cat.belly);
+    r.setProperty("--pad", cat.pad);
+  }
+  function setMood(m, line){
+    mood = m;
+    stage.setAttribute("data-mood", String(m));
+    if (line != null) bubble.textContent = line;
+    bubble.classList.toggle("danger", m === 3 || m === "bite");
+  }
+  function updateHud(){
+    roundChip.textContent = state === "title" ? "🐾 全3ラウンド"
+      : "🐾 " + (round+1) + " / 3匹目・" + CATS[round].name;
+    scoreChip.textContent = "合計 " + total + "点";
+  }
+
+  function setupRound(){
+    var cat = CATS[round];
+    applyCat(cat);
+    limit = rand(cat.limitMin, cat.limitMax);
+    // Expression thresholds jitter every round so timing can't be memorised.
+    thresholds = [rand(0.30,0.52), rand(0.58,0.78), rand(0.80,0.93)];
+    state = "ready";
+    document.getElementById("wrap").classList.add("playing");
+    setMood(0, cat.lines[0]);
+    roundPoints.innerHTML = "";
+    pawLabel.textContent = "長押し！";
+    pawBtn.classList.add("idle-pulse");
+    pawBtn.disabled = false;
+    hint.innerHTML = "<b>" + cat.name + "</b>（" + cat.personality + "・点数×" + cat.mult +
+      "）の肉球を長押し！表情がヤバくなったら離して！";
+    titlePanel.classList.add("hidden");
+    resultPanel.classList.add("hidden");
+    finalPanel.classList.add("hidden");
+    updateHud();
+  }
+
+  function currentPoints(elapsed){
+    return Math.floor(elapsed * 100 * CATS[round].mult);
+  }
+
+  function startHold(){
+    if (state !== "ready") return;
+    ensureAudio();
+    state = "holding";
+    startAt = performance.now();
+    lastPuniAt = 0;
+    pawBtn.classList.remove("idle-pulse");
+    document.getElementById("wrap").classList.add("holding");
+    pawLabel.textContent = "離すと確定！";
+    hint.textContent = "ぷにぷに中… 猫の表情を見て！";
+    tick();
+  }
+
+  function tick(){
+    if (state !== "holding") return;
+    var elapsed = (performance.now() - startAt) / 1000;
+    var ratio = elapsed / limit;
+    if (ratio >= 1) { bite(); return; }
+    roundPoints.innerHTML = currentPoints(elapsed) + "<small> 点</small>";
+    var m = ratio >= thresholds[2] ? 3 : ratio >= thresholds[1] ? 2 : ratio >= thresholds[0] ? 1 : 0;
+    if (m !== mood) {
+      setMood(m, CATS[round].lines[m]);
+      if (m === 2) growlSound();
+      if (m === 3) { growlSound(); setTimeout(growlSound, 260); }
+    }
+    if (elapsed - lastPuniAt > 0.34) {
+      lastPuniAt = elapsed;
+      spawnParticle(ratio);
+      popSound(ratio);
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function endHoldUI(){
+    if (rafId) cancelAnimationFrame(rafId);
+    document.getElementById("wrap").classList.remove("holding");
+    pawBtn.disabled = true;
+    pawLabel.textContent = "ぷにぷに";
+  }
+
+  function release(){
+    if (state !== "holding") return;
+    var elapsed = (performance.now() - startAt) / 1000;
+    var ratio = elapsed / limit;
+    if (ratio >= 1) { bite(); return; }
+    state = "result";
+    endHoldUI();
+    var pts = currentPoints(elapsed);
+    var bonus = 0, bonusLabel = "";
+    if (ratio >= 0.97) { bonus = 600; bonusLabel = "神回避ボーナス +600点！"; }
+    else if (ratio >= 0.90) { bonus = 300; bonusLabel = "ギリギリボーナス +300点！"; }
+    var gained = pts + bonus;
+    total += gained;
+    results.push({ cat: CATS[round], gained: gained, bitten:false, ratio: ratio });
+    setMood("happy", ratio >= 0.9 ? "にゃっ！？…セーフ" : "にゃ〜ん♪");
+    roundPoints.innerHTML = "";
+    document.getElementById("resultTitle").textContent =
+      ratio >= 0.97 ? "神回避！！！" : ratio >= 0.90 ? "ギリギリセーフ！！" : ratio >= 0.65 ? "いい攻め！" : "セーフ！";
+    document.getElementById("bonusSlot").innerHTML =
+      bonus ? '<span class="bonus-tag">' + bonusLabel + "</span>" : "";
+    var rs = document.getElementById("resultScore");
+    rs.textContent = "+" + gained + "点"; rs.classList.remove("bite");
+    document.getElementById("resultMsg").textContent =
+      elapsed.toFixed(1) + "秒ぷにぷに成功！" +
+      (ratio >= 0.9 ? "あと少しでガブられるところだった…" :
+       ratio >= 0.65 ? "猫はかなりイライラしてたよ。" :
+       "まだ余裕がありそう。次はもっと攻めてみて！");
+    hint.textContent = "";
+    chimeSound(bonus > 0);
+    for (var i=0;i<6;i++) setTimeout(spawnParticle.bind(null,0.2), i*90);
+    showResult();
+  }
+
+  function bite(){
+    if (state !== "holding") return;
+    state = "result";
+    endHoldUI();
+    results.push({ cat: CATS[round], gained: 0, bitten:true, ratio: 1 });
+    setMood("bite", "ガブッ！！");
+    roundPoints.innerHTML = "";
+    var gabu = document.getElementById("gabu"), flash = document.getElementById("flash");
+    gabu.classList.remove("show"); flash.classList.remove("show");
+    void gabu.offsetWidth;
+    gabu.classList.add("show"); flash.classList.add("show");
+    stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
+    setTimeout(function(){ gabu.classList.remove("show"); flash.classList.remove("show"); }, 950);
+    biteSound();
+    if (navigator.vibrate) navigator.vibrate([60,40,120]);
+    document.getElementById("resultTitle").textContent = "ガブられた…！";
+    document.getElementById("bonusSlot").innerHTML = "";
+    var rs = document.getElementById("resultScore");
+    rs.textContent = "0点"; rs.classList.add("bite");
+    document.getElementById("resultMsg").textContent =
+      CATS[round].name + "の我慢限界を超えちゃった。このラウンドは0点…";
+    hint.textContent = "";
+    showResult();
+  }
+
+  function showResult(){
+    updateHud();
+    document.getElementById("nextBtn").textContent =
+      round >= 2 ? "結果を見る" : "次の猫へ";
+    setTimeout(function(){
+      resultPanel.classList.remove("hidden");
+      resultPanel.scrollIntoView({ behavior:"smooth", block:"nearest" });
+    }, state === "result" && results[results.length-1].bitten ? 700 : 250);
+  }
+
+  function showFinal(){
+    state = "final";
+    resultPanel.classList.add("hidden");
+    var rank = RANKS.filter(function(r){ return total >= r.min; })[0];
+    document.getElementById("finalScore").textContent = total + "点";
+    document.getElementById("finalRank").textContent = "「" + rank.title + "」";
+    document.getElementById("finalMsg").textContent = rank.msg;
+    document.getElementById("breakdown").innerHTML = results.map(function(r, i){
+      return '<div class="row"><span>' + (i+1) + "匹目・" + r.cat.name +
+        "（" + r.cat.personality + "）</span><span>" +
+        (r.bitten ? "ガブッ！ 0点" : r.gained + "点") + "</span></div>";
+    }).join("");
+    document.getElementById("copiedMsg").textContent = "";
+    finalPanel.classList.remove("hidden");
+    roundChip.textContent = "🐾 おわり";
+    pawLabel.textContent = "ぷにぷに";
+    hint.textContent = "";
+    setMood("happy", "にゃ〜ん♪");
+    finalPanel.scrollIntoView({ behavior:"smooth", block:"nearest" });
+  }
+
+  function resultText(){
+    var rank = RANKS.filter(function(r){ return total >= r.min; })[0];
+    var lines = results.map(function(r, i){
+      return (i+1) + "匹目 " + r.cat.name + "：" + (r.bitten ? "ガブッ！0点" : r.gained + "点");
+    });
+    return "猫の肉球ぷにぷに限界チャレンジ🐾\n" + lines.join("\n") +
+      "\n合計 " + total + "点「" + rank.title + "」\n噛まれる直前までぷにり続けられる？";
+  }
+
+  /* ---------- controls ---------- */
+  pawBtn.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    if (activePointer !== null) return;
+    activePointer = e.pointerId;
+    try { pawBtn.setPointerCapture(e.pointerId); } catch(err){}
+    if (state === "title") {
+      ensureAudio(); round = 0; total = 0; results = []; setupRound();
+      hint.textContent = "いったん離して、もう一度長押しでスタート！";
+      return;
+    }
+    startHold();
+  });
+  function pointerEnd(e){
+    if (e.pointerId !== activePointer) return;
+    activePointer = null;
+    release();
+  }
+  pawBtn.addEventListener("pointerup", pointerEnd);
+  pawBtn.addEventListener("pointercancel", pointerEnd);
+  pawBtn.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  document.addEventListener("contextmenu", function(e){
+    if (state === "holding" || state === "ready") e.preventDefault();
+  });
+  document.addEventListener("touchmove", function(e){
+    if (state === "holding") e.preventDefault();
+  }, { passive:false });
+  pawBtn.addEventListener("keydown", function(e){
+    if ((e.code === "Space" || e.code === "Enter") && !e.repeat) {
+      e.preventDefault(); keyHeld = true; startHold();
+    }
+  });
+  pawBtn.addEventListener("keyup", function(e){
+    if ((e.code === "Space" || e.code === "Enter") && keyHeld) {
+      e.preventDefault(); keyHeld = false; release();
+    }
+  });
+
+  document.getElementById("startBtn").addEventListener("click", function(){
+    ensureAudio(); round = 0; total = 0; results = []; setupRound();
+  });
+  document.getElementById("nextBtn").addEventListener("click", function(){
+    if (round >= 2) { showFinal(); return; }
+    round++; setupRound();
+    window.scrollTo({ top:0, behavior:"smooth" });
+  });
+  document.getElementById("retryBtn").addEventListener("click", function(){
+    round = 0; total = 0; results = []; setupRound();
+    window.scrollTo({ top:0, behavior:"smooth" });
+  });
+  document.getElementById("shareBtn").addEventListener("click", function(){
+    window.open("https://twitter.com/intent/tweet?text=" +
+      encodeURIComponent(resultText()), "_blank", "noopener");
+  });
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var msg = document.getElementById("copiedMsg");
+    function done(){ msg.textContent = "コピーしたよ！貼り付けてシェアしてね🐾"; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(resultText()).then(done, function(){ fallback(); });
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = resultText(); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); }
+      catch(err){ msg.textContent = "コピーできなかった…ごめんね"; }
+      ta.remove();
+    }
+  });
+
+  applyCat(CATS[0]);
+  updateHud();
+})();
+</script>
+</body>
+</html>

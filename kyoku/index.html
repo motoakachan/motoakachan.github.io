@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>今の気分に合う曲</title>
+<meta name="description" content="9つの質問にタップで答えるだけ。今の気分・体の調子・シーンに合う1曲が出てきて、その場で30秒試聴できるアプリ。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef0ff; --bg2:#ffeef3; --card:#ffffff; --ink:#252145; --sub:#6b678c;
+    --line:#ddd9f2; --accent:#ff5277; --accent-ink:#ffffff; --teal:#00a99a;
+    --yellow:#ffb800; --violet:#6c5ce7; --pill:#f4f2ff; --pill-on:#252145;
+    --shadow:0 14px 34px rgba(58,48,140,.14);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#16142b; --bg2:#241433; --card:#221f3d; --ink:#f2f0ff; --sub:#b3aed6;
+      --line:#3a3560; --accent:#ff6b8c; --teal:#2dd4bf; --yellow:#ffc93c;
+      --violet:#9d8cff; --pill:#2b2750; --pill-on:#f2f0ff;
+      --shadow:0 14px 34px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Zen Kaku Gothic New",-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+    background:
+      radial-gradient(560px 380px at 110% -60px, var(--bg2), transparent 70%),
+      radial-gradient(520px 420px at -120px 220px, var(--bg2), transparent 70%),
+      var(--bg);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button,a{min-height:36px}
+  .wrap{max-width:760px;margin:0 auto;padding:24px 18px 56px}
+  header{text-align:center;padding:6px 0 2px}
+  .disc-mini{
+    width:50px;height:50px;margin:0 auto 8px;border-radius:50%;
+    background:repeating-radial-gradient(circle,#1b1930 0 3px,#2c2850 3px 5px);
+    display:grid;place-items:center;animation:spin 7s linear infinite;
+  }
+  .disc-mini i{width:19px;height:19px;border-radius:50%;background:var(--accent);display:grid;place-items:center}
+  .disc-mini i::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--bg)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  h1{
+    font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;
+    font-size:clamp(29px,7.5vw,42px);line-height:1.2;margin:0;letter-spacing:.01em;
+  }
+  h1 .hl{color:var(--accent)}
+  .lead{color:var(--sub);font-weight:700;margin:9px 0 0;font-size:15px;line-height:1.7}
+
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:24px;
+    padding:16px 18px 22px;margin-top:18px;box-shadow:var(--shadow);
+  }
+  .card-top{display:flex;align-items:center;justify-content:space-between;min-height:38px}
+  .back-btn{
+    appearance:none;border:none;background:none;cursor:pointer;padding:8px 10px 8px 2px;
+    font-family:inherit;font-weight:900;font-size:14.5px;color:var(--sub);
+    -webkit-tap-highlight-color:transparent;transition:opacity .2s ease;
+  }
+  .back-btn[hidden]{display:none}
+  .progress-text{font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:14px;color:var(--sub)}
+  .progress-text b{color:var(--accent);font-size:17px}
+  .progress-bar{height:8px;border-radius:999px;background:var(--pill);border:1px solid var(--line);overflow:hidden;margin:4px 0 18px}
+  .progress-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--yellow),var(--accent));transition:width .45s cubic-bezier(.22,.9,.28,1)}
+
+  .viewport{overflow:hidden;transition:height .45s cubic-bezier(.22,.9,.28,1)}
+  .track{display:flex;align-items:flex-start;transition:transform .45s cubic-bezier(.22,.9,.28,1)}
+  .slide{flex:0 0 100%;min-width:0}
+
+  .q-head{display:flex;align-items:center;gap:11px;margin-bottom:16px}
+  .q-num{
+    flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+    font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:15px;color:#fff;
+  }
+  .q-head h2{font-family:"M PLUS Rounded 1c",sans-serif;font-size:21px;margin:0;font-weight:800;line-height:1.3}
+  .q-head p{margin:2px 0 0;color:var(--sub);font-size:12.5px;font-weight:700}
+  .pills{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .pills.c3{grid-template-columns:1fr}
+  @media(min-width:620px){
+    .pills{grid-template-columns:repeat(4,1fr)}
+    .pills.c6{grid-template-columns:repeat(3,1fr)}
+    .pills.c3{grid-template-columns:repeat(3,1fr)}
+  }
+  .pill{
+    appearance:none;border:2px solid var(--line);background:var(--pill);color:var(--ink);
+    border-radius:16px;padding:14px 8px;cursor:pointer;text-align:center;
+    font-family:inherit;font-weight:900;font-size:15.5px;line-height:1.35;
+    transition:transform .12s ease,border-color .12s ease,background .12s ease,color .12s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .pills.c3 .pill{padding:15px 8px;font-size:16px}
+  .pill small{display:block;font-weight:700;font-size:11.5px;color:var(--sub);margin-top:2px}
+  .pill:active{transform:scale(.96)}
+  .pill[aria-pressed="true"]{background:var(--pill-on);border-color:var(--pill-on);color:var(--bg)}
+  .pill[aria-pressed="true"] small{color:var(--bg);opacity:.75}
+  .pill:focus-visible,.back-btn:focus-visible,.play-btn:focus-visible,.link-btn:focus-visible,.ghost-btn:focus-visible,.random-btn:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+  .random-wrap{text-align:center;margin-top:16px}
+  .random-btn{
+    background:none;border:none;cursor:pointer;color:var(--sub);
+    font-family:inherit;font-weight:900;font-size:14px;
+    text-decoration:underline;text-underline-offset:3px;padding:8px 14px;
+  }
+
+  /* result */
+  .result{text-align:center}
+  .result-label{
+    display:inline-block;background:var(--yellow);color:#3a2a00;font-weight:900;
+    font-size:13px;border-radius:999px;padding:5px 16px;letter-spacing:.06em;
+  }
+  .vinyl{
+    width:min(210px,58vw);aspect-ratio:1;margin:18px auto 4px;border-radius:50%;
+    background:repeating-radial-gradient(circle,#17152b 0 4px,#262248 4px 7px);
+    display:grid;place-items:center;box-shadow:0 18px 36px rgba(20,16,60,.35);
+    position:relative;
+  }
+  .vinyl::after{
+    content:"";position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(from 210deg,transparent 0deg,rgba(255,255,255,.16) 24deg,transparent 60deg,transparent 180deg,rgba(255,255,255,.10) 205deg,transparent 245deg);
+  }
+  .vinyl .label{
+    width:42%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+    background:hsl(var(--hue,340) 85% 62%);color:#fff;position:relative;z-index:1;
+    font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:26px;
+    padding-bottom:34%;
+  }
+  .vinyl .label::after{content:"";width:14px;height:14px;border-radius:50%;background:var(--bg);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+  .vinyl.playing{animation:spin 3.2s linear infinite}
+  .song-title{
+    font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;
+    font-size:clamp(26px,7vw,37px);line-height:1.3;margin:12px 0 2px;overflow-wrap:anywhere;
+  }
+  .song-artist{color:var(--sub);font-weight:900;font-size:17px;margin:0}
+  .song-reason{
+    max-width:520px;margin:15px auto 0;font-size:15.5px;line-height:1.85;font-weight:700;
+    background:var(--pill);border:1px solid var(--line);border-radius:16px;padding:13px 18px;
+  }
+  .song-reason b{color:var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:14px auto 0;max-width:560px}
+  .chip{
+    font-size:12px;font-weight:900;color:var(--sub);
+    border:1.5px solid var(--line);border-radius:999px;padding:4px 11px;background:var(--card);
+  }
+  .slot{opacity:.55}
+  .pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{from{transform:scale(.94);opacity:.4}to{transform:scale(1);opacity:1}}
+
+  /* preview player */
+  .player{
+    display:flex;align-items:center;gap:14px;max-width:520px;margin:18px auto 0;
+    background:var(--pill);border:1.5px solid var(--line);border-radius:20px;padding:13px 16px;
+    text-align:left;
+  }
+  .player[hidden]{display:none}
+  .play-btn{
+    appearance:none;border:none;cursor:pointer;flex:none;
+    width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;
+    display:grid;place-items:center;box-shadow:0 8px 20px rgba(255,82,119,.35);
+    transition:transform .12s ease,opacity .12s ease;-webkit-tap-highlight-color:transparent;
+  }
+  .play-btn:active{transform:scale(.93)}
+  .play-btn:disabled{opacity:.55;box-shadow:none;cursor:default}
+  .play-btn svg{width:24px;height:24px}
+  .play-btn .icon-pause{display:none}
+  .play-btn.is-playing .icon-play{display:none}
+  .play-btn.is-playing .icon-pause{display:block}
+  .spinner{
+    width:22px;height:22px;border-radius:50%;display:none;
+    border:3px solid rgba(255,255,255,.4);border-top-color:#fff;
+    animation:spin .7s linear infinite;
+  }
+  .play-btn.is-loading .spinner{display:block}
+  .play-btn.is-loading svg{display:none}
+  .player-main{flex:1;min-width:0}
+  .player-label{font-weight:900;font-size:15px;line-height:1.4}
+  .player-label span{display:block;font-size:11.5px;color:var(--sub);font-weight:700}
+  .seek{
+    height:9px;border-radius:999px;background:var(--line);margin-top:9px;
+    cursor:pointer;position:relative;overflow:hidden;
+  }
+  .seek-fill{height:100%;width:0;background:var(--accent);border-radius:999px}
+  .player-time{display:flex;justify-content:space-between;font-size:11.5px;font-weight:900;color:var(--sub);margin-top:5px;font-variant-numeric:tabular-nums}
+  .player-note{color:var(--sub);font-size:12.5px;font-weight:700;margin:10px 0 0;line-height:1.7}
+
+  .listen{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+  .link-btn{
+    display:inline-flex;align-items:center;gap:8px;text-decoration:none;
+    font-weight:900;font-size:15px;border-radius:999px;padding:13px 22px;color:#fff;
+    transition:transform .12s ease;-webkit-tap-highlight-color:transparent;
+  }
+  .link-btn:active{transform:scale(.96)}
+  .link-btn svg{width:19px;height:19px;flex:none}
+  .yt{background:#e62117}.sp{background:#1db954;color:#07331a}
+  .sub-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:13px}
+  .ghost-btn{
+    appearance:none;cursor:pointer;border-radius:999px;padding:12px 22px;
+    font-family:inherit;font-weight:900;font-size:15px;
+    background:var(--card);color:var(--ink);border:2px solid var(--line);
+    transition:transform .12s ease;-webkit-tap-highlight-color:transparent;
+    text-decoration:none;display:inline-flex;align-items:center;gap:7px;
+  }
+  .ghost-btn:active{transform:scale(.96)}
+  .ghost-btn.again{border-color:var(--accent);color:var(--accent)}
+  .ghost-btn.x-share{background:#000;color:#fff;border-color:#000}
+  footer{text-align:center;color:var(--sub);font-size:12.5px;font-weight:700;margin-top:26px;line-height:1.8}
+  [hidden]{display:none!important}
+  @media (prefers-reduced-motion: reduce){
+    .disc-mini,.vinyl.playing,.pop,.spinner{animation:none}
+    .viewport,.track,.progress-fill{transition:none}
+    .pill,.play-btn,.link-btn,.ghost-btn{transition:none}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="disc-mini" aria-hidden="true"><i></i></div>
+    <h1>今の気分に合う<span class="hl">1曲</span></h1>
+    <p class="lead">9つの質問にタップで答えるだけ。<br>今のあなたにぴったりの1曲を選びます。</p>
+  </header>
+
+  <section class="card" id="card">
+    <div class="card-top">
+      <button class="back-btn" id="backBtn" hidden>← 戻る</button>
+      <span></span>
+      <div class="progress-text" id="progressText"></div>
+    </div>
+    <div class="progress-bar" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="viewport" id="viewport">
+      <div class="track" id="track">
+        <div class="slide result" id="resultSlide" aria-live="polite">
+          <span class="result-label">今のあなたに合う1曲</span>
+          <div class="vinyl" id="vinyl" aria-hidden="true"><span class="label">♪</span></div>
+          <h2 class="song-title" id="songTitle"></h2>
+          <p class="song-artist" id="songArtist"></p>
+          <p class="song-reason" id="songReason"></p>
+          <div class="chips" id="chips"></div>
+
+          <div class="player" id="player">
+            <button class="play-btn" id="playBtn" aria-label="試聴を再生" disabled>
+              <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+              <span class="spinner" aria-hidden="true"></span>
+            </button>
+            <div class="player-main">
+              <div class="player-label" id="playerLabel">30秒試聴<span>Apple Musicのプレビュー</span></div>
+              <div class="seek" id="seek" role="slider" aria-label="試聴の再生位置" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" tabindex="0">
+                <div class="seek-fill" id="seekFill"></div>
+              </div>
+              <div class="player-time"><span id="curTime">0:00</span><span id="durTime">0:30</span></div>
+            </div>
+          </div>
+          <p class="player-note" id="playerNote"></p>
+          <audio id="audio" preload="none"></audio>
+
+          <div class="listen">
+            <a class="link-btn yt" id="ytLink" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4L15.8 12l-6.2 3.6Z"/></svg>
+              YouTubeでフル再生
+            </a>
+            <a class="link-btn sp" id="spLink" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24Zm5.5 17.3a.75.75 0 0 1-1 .25c-2.9-1.8-6.5-2.2-10.7-1.2a.75.75 0 1 1-.34-1.46c4.6-1.05 8.6-.6 11.8 1.4.34.2.44.66.24 1Zm1.47-3.27a.94.94 0 0 1-1.3.31c-3.3-2.03-8.34-2.62-12.25-1.44a.94.94 0 1 1-.54-1.8c4.47-1.36 10.02-.7 13.78 1.63.43.26.56.85.31 1.3Zm.11-3.4C15.2 8.3 8.74 8.03 5.06 9.15a1.13 1.13 0 1 1-.66-2.15c4.2-1.28 11.24-.97 15.75 1.7a1.13 1.13 0 0 1-1.07 1.93Z"/></svg>
+              Spotifyでフル再生
+            </a>
+          </div>
+          <div class="sub-actions">
+            <button class="ghost-btn again" id="againBtn">別の曲も</button>
+            <a class="ghost-btn x-share" id="xLink" target="_blank" rel="noopener">𝕏 で結果をシェア</a>
+            <button class="ghost-btn" id="copyBtn">結果をコピー</button>
+            <button class="ghost-btn" id="restartBtn">最初からやり直す</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>試聴はApple Musicの30秒プレビューです。フル再生はYouTube / Spotifyでどうぞ。</footer>
+</main>
+
+<script>
+// [曲名, アーティスト, タグ(気分/体/なりたい), おすすめ理由, レーベルの色相,
+//  属性コード: テンション(1-3) 速さ(1-3) 歌v/インストi 邦楽J/洋楽W 知名度(1=発見〜3=名曲)]
+var SONGS = [
+["ダンスホール","Mrs. GREEN APPLE","happy excited energetic stiff boost laugh refresh","体が勝手に動き出す明るさ。バキバキの体もほぐれそうな一曲。",340,"33vJ3"],
+["ケセラセラ","Mrs. GREEN APPLE","tired moya dull boost push refresh","「なるようになる」って背中を押してくれる、疲れた日の味方。",45,"22vJ3"],
+["青と夏","Mrs. GREEN APPLE","happy excited energetic boost refresh","まぶしい夏の疾走感で、気分を一気に晴らしてくれる。",200,"33vJ3"],
+["ライラック","Mrs. GREEN APPLE","happy excited energetic boost refresh push","青春の疾走感そのもの。勢いがほしい日にぴったり。",280,"33vJ3"],
+["怪獣の花唄","Vaundy","happy normal energetic boost refresh","みんなで歌いたくなるサビで、モヤモヤを吹き飛ばそう。",160,"33vJ3"],
+["踊り子","Vaundy","happy normal fine refresh calm","ゆるやかなグルーヴに身を任せて、肩の力を抜いていこう。",25,"22vJ2"],
+["東京フラッシュ","Vaundy","sleepy happy dull calm refresh","夜の街を流れるような浮遊感。移動中や寝る前にも。",230,"12vJ2"],
+["きらり","藤井 風","happy normal fine stiff calm refresh boost","軽やかなグルーヴが、こわばった体と心をゆるめてくれる。",50,"22vJ3"],
+["まつり","藤井 風","happy excited energetic laugh boost refresh","お祭りみたいな高揚感。笑って踊って、今日を祝おう。",20,"32vJ3"],
+["新宝島","サカナクション","moya normal dull stiff boost refresh laugh","あのイントロが流れた瞬間、体がリズムを取り始めるはず。",190,"33vJ3"],
+["恋","星野 源","happy normal fine laugh boost refresh","思わず踊り出したくなる、幸せいっぱいのポップス。",330,"22vJ3"],
+["SUN","星野 源","tired dull boost laugh refresh","朝日のような明るさで、だるい体にスイッチを入れてくれる。",40,"22vJ2"],
+["Habit","SEKAI NO OWARI","moya irritated dull refresh laugh boost","クセになるリズムで、イライラも一緒に踊ってしまおう。",280,"22vJ3"],
+["RPG","SEKAI NO OWARI","tired lonely dull push boost","「空は青く澄み渡り」——冒険の始まりみたいに前を向ける曲。",210,"22vJ3"],
+["夏色","ゆず","happy excited energetic stiff boost laugh","爽快なハーモニーで、体ごと夏に連れていってくれる。",55,"33vJ3"],
+["チェリー","スピッツ","happy lonely fine refresh calm","何年経っても色あせない、きらきらした青春の一曲。",120,"22vJ3"],
+["空も飛べるはず","スピッツ","moya normal fine push refresh calm","ふわりと軽くなるような歌声が、背中をそっと押してくれる。",195,"22vJ3"],
+["天体観測","BUMP OF CHICKEN","lonely moya fine push calm refresh","夜空を見上げたくなる。さみしい夜に寄り添ってくれる曲。",230,"23vJ3"],
+["前前前世","RADWIMPS","excited happy energetic boost refresh","疾走感MAX。ワクワクをさらに加速させてくれる。",355,"33vJ3"],
+["水平線","back number","tired lonely dull cry calm push","静かに沁みる歌詞が、頑張ってきたあなたを労ってくれる。",205,"11vJ3"],
+["高嶺の花子さん","back number","happy excited fine laugh refresh","片思いのドキドキを、明るく笑い飛ばせる一曲。",315,"23vJ2"],
+["Lemon","米津玄師","lonely moya headache cry calm","失くしたものを想う時間に。涙と一緒に気持ちがほどけていく。",60,"11vJ3"],
+["KICK BACK","米津玄師","irritated excited energetic boost push","荒々しいエネルギーが、イライラを前に進む力に変えてくれる。",10,"33vJ3"],
+["感電","米津玄師","moya normal fine refresh boost calm","おしゃれなビートで、日常がちょっと映画みたいになる。",265,"22vJ2"],
+["マリーゴールド","あいみょん","happy normal fine calm refresh","あたたかい歌声で、ほっと一息つける夏の歌。",35,"22vJ3"],
+["裸の心","あいみょん","lonely sleepy dull verysleepy cry calm sleep","やさしく包み込むようなバラード。眠る前のひとときに。",300,"11vJ2"],
+["Pretender","Official髭男dism","lonely moya fine cry calm","切なさが美しい。モヤモヤした気持ちをそのまま歌ってくれる。",220,"22vJ3"],
+["I LOVE...","Official髭男dism","happy normal fine calm refresh","まっすぐな愛の歌で、心がほっこり温まる。",350,"22vJ3"],
+["Subtitle","Official髭男dism","lonely tired dull cry calm","静かなピアノと歌声が、疲れた心にそっと寄り添う。",215,"11vJ3"],
+["白日","King Gnu","moya lonely headache cry calm","重たい気持ちに深く沈める、圧倒的な歌声とピアノ。",260,"11vJ3"],
+["飛行艇","King Gnu","irritated tired energetic boost push","怒りも疲れも燃料にして、力強く飛び立てる一曲。",0,"33vJ2"],
+["うっせぇわ","Ado","irritated moya energetic refresh boost laugh","言いたいことを全部代わりに叫んでくれる爽快感。",270,"33vJ3"],
+["唱","Ado","excited irritated energetic boost laugh refresh","パワフルな歌唱で、テンションを天井まで上げてくれる。",285,"33vJ3"],
+["新時代","Ado","excited happy energetic boost push","新しい扉を開くような高揚感。ワクワクにぴったり。",185,"33vJ3"],
+["ドライフラワー","優里","lonely moya dull cry calm","別れの切なさを静かに歌う、涙腺直撃のバラード。",25,"11vJ3"],
+["ベテルギウス","優里","tired lonely dull push cry calm","「大丈夫」と寄り添ってくれる、疲れた日の応援歌。",240,"21vJ3"],
+["晩餐歌","tuki.","lonely sleepy headache verysleepy cry calm sleep","静かな夜にそっと流したい、透明感のある歌声。",250,"11vJ2"],
+["Overdose","なとり","moya sleepy dull calm refresh","ゆるいグルーヴに身を任せて、頭を空っぽにしよう。",290,"22vJ2"],
+["NIGHT DANCER","imase","happy sleepy dull refresh boost calm","夜のドライブみたいな浮遊感。眠気も心地よさに変わる。",310,"22vJ2"],
+["ただ君に晴れ","ヨルシカ","happy normal fine refresh calm","夏の風みたいに爽やか。気分転換にぴったりの一曲。",175,"23vJ2"],
+["言って。","ヨルシカ","lonely moya fine cry refresh","言えなかった気持ちを代弁してくれる、切なくて速い曲。",215,"23vJ2"],
+["秒針を噛む","ずっと真夜中でいいのに。","moya irritated headache refresh boost","独特の世界観と疾走感で、頭の中のモヤモヤをかき回す。",265,"33vJ2"],
+["夏夜のマジック","indigo la End","sleepy lonely dull verysleepy calm sleep","夜の静けさに溶けるような、夢うつつの一曲。",235,"12vJ2"],
+["more than words","羊文学","moya lonely headache calm cry focus","透き通る歌声が、重たい頭をすっと軽くしてくれる。",150,"12vJ2"],
+["アイドル","YOASOBI","excited happy energetic boost refresh laugh","キラキラと疾走するポップスで、テンションが一気に上がる。",320,"33vJ3"],
+["夜に駆ける","YOASOBI","moya lonely fine refresh calm cry","疾走感と切なさが同居する、夜に聴きたい一曲。",250,"23vJ3"],
+["Bling-Bang-Bang-Born","Creepy Nuts","excited irritated energetic boost laugh refresh","クセになるビートで、体が勝手に跳ね始める。",45,"33vJ3"],
+["オトナブルー","新しい学校のリーダーズ","happy moya fine laugh refresh boost","昭和歌謡っぽいノリがクセになる、笑って踊れる一曲。",200,"22vJ2"],
+["First Love","宇多田ヒカル","lonely sleepy dull verysleepy cry calm sleep","永遠の名曲。さみしい夜に静かに寄り添ってくれる。",225,"11vJ3"],
+["花束を君に","宇多田ヒカル","tired lonely fine cry calm push","大切な人を想う歌。心がじんわり温かくなる。",320,"11vJ2"],
+["Everything","MISIA","lonely tired dull cry calm","圧倒的な歌唱力で、涙も一緒に洗い流してくれる。",275,"21vJ3"],
+["愛をこめて花束を","Superfly","happy tired fine push boost cry","力強い歌声が「大丈夫、進めるよ」と背中を押してくれる。",345,"32vJ3"],
+["ありがとう","いきものがかり","tired lonely fine cry push calm","感謝の気持ちが沁みる、やさしい応援歌。",90,"22vJ3"],
+["ブルーバード","いきものがかり","excited tired energetic boost push","青空へ飛び立つような爽快感。元気スイッチが入る。",200,"33vJ2"],
+["ひまわりの約束","秦 基博","lonely normal fine cry calm","やさしい声とピアノで、ほっと落ち着ける一曲。",48,"11vJ3"],
+["Story","AI","tired lonely dull cry push calm","「一人じゃないから」——疲れた心に沁みる名曲。",30,"21vJ3"],
+["ともに","WANIMA","tired moya dull boost push laugh","まっすぐな応援歌。笑って前を向きたくなる。",15,"33vJ2"],
+["第ゼロ感","10-FEET","excited irritated energetic boost push","試合前のような高揚感。気合いを入れたい日に。",5,"33vJ2"],
+["紅蓮華","LiSA","excited irritated energetic boost push","力強い歌声で、弱い自分を振り切って進める曲。",355,"33vJ3"],
+["Wherever you are","ONE OK ROCK","lonely happy fine cry calm","まっすぐな愛を歌う、世界中で愛されるバラード。",210,"21vJ3"],
+["完全感覚Dreamer","ONE OK ROCK","irritated excited energetic boost push","爆発するようなエネルギーで、イライラを吹き飛ばそう。",0,"33vJ2"],
+["丸の内サディスティック","椎名林檎","moya normal fine refresh calm","おしゃれなグルーヴで、日常がちょっと映画みたいになる。",335,"22vJ3"],
+["カブトムシ","aiko","lonely sleepy dull verysleepy cry calm sleep","切なくて甘い歌声が、眠る前の心を包んでくれる。",305,"11vJ2"],
+["HANABI","Mr.Children","tired lonely dull cry push calm","「もう一回」——何度でも立ち上がれる気がしてくる名曲。",245,"21vJ3"],
+["Tomorrow never knows","Mr.Children","moya tired fine push calm","迷いながら進む日々に寄り添う、普遍的な一曲。",220,"22vJ3"],
+["オワリはじまり","かりゆし58","tired moya dull push calm boost","「終わりは始まり」。静かに前を向かせてくれる歌。",130,"22vJ2"],
+["Summer","久石 譲","normal sleepy headache stiff calm focus sleep refresh","ピアノのきらめきが、頭をすっきりさせてくれる。集中にも。",170,"22iJ3"],
+["人生のメリーゴーランド","久石 譲","normal sleepy headache calm focus sleep refresh","ワルツの旋律が、夢の中へ連れていってくれる。",280,"22iJ3"],
+["戦場のメリークリスマス","坂本龍一","sleepy lonely headache verysleepy calm focus sleep cry","静謐なピアノが、心のざわめきを鎮めてくれる。",255,"11iJ3"],
+["情熱大陸","葉加瀬太郎","excited happy energetic boost refresh focus","バイオリンの情熱で、気合いが一気に入るインスト。",15,"33iJ3"],
+["Feather","Nujabes","moya normal headache calm focus refresh","浮遊感のあるビートで、作業も思考もすいすい進む。",140,"12iJ2"],
+["グッドバイ","toe","moya sleepy headache calm focus refresh","繊細なギターの絡み合いが、集中の世界へ連れていく。",180,"12iJ1"],
+["Happy","Pharrell Williams","happy excited energetic stiff laugh boost","聴くだけで笑顔になる、世界共通のハッピーソング。",50,"32vW3"],
+["Levitating","Dua Lipa","happy excited energetic stiff laugh boost refresh","浮かび上がるようなダンスポップ。体が自然に揺れる。",300,"32vW3"],
+["Uptown Funk","Mark Ronson ft. Bruno Mars","happy excited energetic laugh boost","ファンクなグルーヴで、踊らずにはいられない一曲。",45,"32vW3"],
+["Shake It Off","Taylor Swift","happy irritated energetic laugh refresh boost","嫌なことは振り払って踊ろう、という前向きポップ。",325,"33vW3"],
+["Dancing Queen","ABBA","happy normal fine laugh refresh calm","何十年経っても色あせない、きらめくダンスナンバー。",55,"22vW3"],
+["September","Earth, Wind & Fire","happy excited fine stiff laugh boost","ホーンの輝きで、気分も体も一気にほぐれる。",35,"32vW3"],
+["Don't Stop Me Now","Queen","excited happy energetic boost laugh","止まらない高揚感。ワクワクを最高潮にしてくれる。",10,"33vW3"],
+["Three Little Birds","Bob Marley & The Wailers","tired moya dull calm push refresh","「大丈夫、うまくいく」——ゆるやかなレゲエに癒やされて。",110,"11vW3"],
+["Better Together","Jack Johnson","sleepy happy dull verysleepy calm sleep","海辺の午後みたいな、ゆるくて心地いい一曲。",190,"11vW2"],
+["Don't Know Why","Norah Jones","sleepy lonely headache verysleepy calm sleep focus","スモーキーな歌声が、夜の静けさにぴったり寄り添う。",280,"11vW2"],
+["ocean eyes","Billie Eilish","sleepy lonely dull verysleepy calm sleep cry","深い海に沈むような、静かで美しい世界観。",215,"11vW2"],
+["BIRDS OF A FEATHER","Billie Eilish","happy lonely fine calm refresh","やわらかな歌声に包まれて、ほっと息をつける一曲。",150,"22vW3"],
+["Someone Like You","Adele","lonely moya fine cry calm","失恋の痛みを歌い上げる、涙腺崩壊のバラード。",260,"21vW3"],
+["Yellow","Coldplay","lonely normal fine calm cry refresh","星空を見上げるような、やさしくて切ない名曲。",52,"22vW3"],
+["Viva La Vida","Coldplay","excited normal energetic boost refresh","壮大な弦の響きで、気分が大きく開けていく。",200,"22vW3"],
+["Counting Stars","OneRepublic","moya excited energetic boost refresh","疾走感のあるビートで、モヤモヤを置き去りにしよう。",230,"33vW3"],
+["Believer","Imagine Dragons","irritated tired energetic boost push","痛みを力に変えるような、力強いアンセム。",0,"32vW3"],
+["Wake Me Up","Avicii","tired sleepy dull boost push refresh","眠気もだるさも吹き飛ばす、爽快なダンスチューン。",160,"33vW3"],
+["Dynamite","BTS","happy excited energetic laugh boost","キラキラしたディスコポップで、笑顔が止まらない。",320,"32vW3"],
+["Super Shy","NewJeans","happy normal fine laugh refresh calm","軽やかでかわいいサウンドに、肩の力が抜けていく。",200,"23vW3"],
+["Ditto","NewJeans","lonely sleepy dull verysleepy calm cry sleep","懐かしくて切ない。静かな夜にそっと流したい一曲。",240,"12vW2"],
+["Perfect","Ed Sheeran","happy lonely fine calm cry","大切な人を想いながら聴きたい、温かいラブソング。",340,"11vW3"],
+["Shape of You","Ed Sheeran","happy normal energetic refresh laugh","クセになるリズムで、気分転換にぴったり。",20,"22vW3"],
+["Get Lucky","Daft Punk ft. Pharrell Williams","happy normal fine refresh laugh calm","おしゃれなファンクで、日常がちょっと特別になる。",48,"22vW3"],
+["Billie Jean","Michael Jackson","excited normal energetic boost refresh","不朽のグルーヴ。思わずステップを踏みたくなる。",270,"22vW3"],
+["Espresso","Sabrina Carpenter","happy excited energetic laugh refresh boost","軽快でキュートなポップス。気分がパッと明るくなる。",30,"32vW3"],
+["APT.","ROSÉ & Bruno Mars","happy excited energetic laugh boost refresh","一度聴いたら耳から離れない、みんなで盛り上がれる一曲。",340,"33vW3"],
+["golden hour","JVKE","happy lonely fine calm cry refresh","夕焼けみたいにきらめくピアノと歌声に浸れる一曲。",45,"11vW2"],
+["As It Was","Harry Styles","happy moya fine refresh calm","爽やかなシンセの疾走感で、頭がすっきりする。",190,"23vW3"],
+["Flowers","Miley Cyrus","happy irritated energetic boost push refresh","「自分で自分を愛せる」——前向きなパワーをくれる曲。",320,"32vW3"],
+["Experience","Ludovico Einaudi","moya lonely headache calm focus cry push","静かに始まって大きく広がるピアノと弦。心が整っていく。",220,"21iW2"],
+["River Flows in You","Yiruma","sleepy lonely headache calm focus sleep","川の流れのようなピアノが、眠る前の心をほどいてくれる。",200,"11iW2"],
+["Weightless","Marconi Union","sleepy lonely dull verysleepy calm sleep focus","深く沈んでいくような音の波。ぐっすり眠りたい夜に。",240,"11iW1"],
+["Comptine d'un autre été : L'après-midi","Yann Tiersen","moya normal headache calm focus refresh","繰り返すピアノの旋律が、思考をすいすい進めてくれる。",160,"22iW1"]
+];
+
+// 試聴検索用: アーティストのローマ字表記(Apple Music検索の精度を上げる)
+var ARTIST_ALIAS = {
+  "藤井 風":"Fujii Kaze","サカナクション":"Sakanaction","星野 源":"Gen Hoshino",
+  "ゆず":"Yuzu","スピッツ":"Spitz","米津玄師":"Kenshi Yonezu","あいみょん":"Aimyon",
+  "優里":"Yuuri","なとり":"natori","ヨルシカ":"Yorushika",
+  "ずっと真夜中でいいのに。":"ZUTOMAYO","羊文学":"Hitsujibungaku",
+  "新しい学校のリーダーズ":"ATARASHII GAKKO!","宇多田ヒカル":"Hikaru Utada",
+  "いきものがかり":"Ikimonogakari","秦 基博":"Motohiro Hata","椎名林檎":"Sheena Ringo",
+  "かりゆし58":"Kariyushi58","久石 譲":"Joe Hisaishi","坂本龍一":"Ryuichi Sakamoto",
+  "葉加瀬太郎":"Taro Hakase"
+};
+// 試聴検索用: 日本ストアでカタカナ表記になることがある洋楽タイトル
+var TITLE_ALIAS = {
+  "Happy":"ハッピー","September":"セプテンバー","Dancing Queen":"ダンシング・クイーン",
+  "Billie Jean":"ビリー・ジーン","Don't Stop Me Now":"ドント・ストップ・ミー・ナウ",
+  "Shape of You":"シェイプ・オブ・ユー","Perfect":"パーフェクト","Yellow":"イエロー",
+  "Flowers":"フラワーズ","Espresso":"エスプレッソ","As It Was":"アズ・イット・ワズ",
+  "Wake Me Up":"ウェイク・ミー・アップ","Believer":"ビリーヴァー",
+  "Counting Stars":"カウンティング・スターズ","Viva La Vida":"美しき生命",
+  "Someone Like You":"サムワン・ライク・ユー","ocean eyes":"オーシャン・アイズ",
+  "Don't Know Why":"ドント・ノー・ホワイ","Better Together":"ベター・トゥゲザー",
+  "Three Little Birds":"スリー・リトル・バーズ","Get Lucky":"ゲット・ラッキー",
+  "Levitating":"リヴァイテイティング","Uptown Funk":"アップタウン・ファンク",
+  "Shake It Off":"シェイク・イット・オフ","golden hour":"ゴールデン・アワー"
+};
+
+var MOODS = [
+  ["happy","うれしい","いいことあった"],
+  ["tired","疲れた","へとへと"],
+  ["moya","モヤモヤ","すっきりしない"],
+  ["sleepy","眠い","まぶたが重い"],
+  ["lonely","さみしい","誰かに会いたい"],
+  ["irritated","イライラ","ムカムカする"],
+  ["normal","ふつう","可もなく不可もなく"],
+  ["excited","ワクワク","テンション高め"]
+];
+var CONDS = [
+  ["energetic","元気いっぱい","体が軽い"],
+  ["fine","ふつう","特に問題なし"],
+  ["dull","ちょっとだるい","エンジンかからない"],
+  ["headache","頭が重い","ぼーっとする"],
+  ["stiff","体がバキバキ","肩こり・こわばり"],
+  ["verysleepy","眠気が強い","今にも寝そう"]
+];
+var WANTS = [
+  ["boost","元気出したい","パワーをちょうだい"],
+  ["calm","落ち着きたい","ほっとしたい"],
+  ["cry","泣きたい","思いきり泣かせて"],
+  ["focus","集中したい","作業のお供に"],
+  ["laugh","笑いたい","明るくなりたい"],
+  ["sleep","眠りたい","ぐっすり寝たい"],
+  ["refresh","気分転換したい","空気を変えたい"],
+  ["push","背中を押してほしい","一歩踏み出したい"]
+];
+var ENERGY = [
+  ["high","ハイテンション","勢いがほしい"],
+  ["mid","ほどほど","普通くらい"],
+  ["low","ローテンション","静かにしたい"]
+];
+var TEMPO = [
+  ["fast","ノリノリ・速め","体が動くやつ"],
+  ["mid","ふつう","ちょうどいい速さ"],
+  ["slow","ゆったり・遅め","まったりしたい"]
+];
+var SCENES = [
+  ["work","作業・勉強","集中したい"],
+  ["move","移動中","電車・車・散歩"],
+  ["chores","家事・支度","手を動かしながら"],
+  ["exercise","運動","ランニング・筋トレ"],
+  ["bath","お風呂・くつろぎ","ほっと一息"],
+  ["sleep","寝る前","そのまま眠りたい"]
+];
+var VOCAL = [
+  ["vocal","歌ありがいい","歌声・歌詞を味わいたい"],
+  ["inst","インストがいい","歌なしで音だけ"],
+  ["any","どちらでも","曲次第でOK"]
+];
+var ORIGIN = [
+  ["jp","邦楽","日本の歌"],
+  ["west","洋楽","海外のアーティスト"],
+  ["any","どちらでも","こだわらない"]
+];
+var FAME = [
+  ["famous","知ってる名曲","安心して聴きたい"],
+  ["discovery","新しい発見","知らない曲に出会いたい"],
+  ["any","どちらでも","おまかせ"]
+];
+
+var QUESTIONS = [
+  { key:"mood",   title:"今の気分は？",           sub:"いちばん近いものを1つタップ", options:MOODS,  color:"#ff5277" },
+  { key:"cond",   title:"体の調子は？",           sub:"正直にどうぞ",               options:CONDS,  color:"#00a99a" },
+  { key:"want",   title:"どうなりたい？",         sub:"曲にしてもらいたいこと",     options:WANTS,  color:"#6c5ce7" },
+  { key:"energy", title:"今のテンションは？",     sub:"曲の勢いを合わせるよ",       options:ENERGY, color:"#ff8a3d" },
+  { key:"tempo",  title:"曲の速さは？",           sub:"体が求めてるリズムはどっち", options:TEMPO,  color:"#e84393" },
+  { key:"scene",  title:"どこで聴く？",           sub:"シーンに合わせて選ぶよ",     options:SCENES, color:"#0984e3" },
+  { key:"vocal",  title:"歌はあった方がいい？",   sub:"歌詞に浸るか、音に浸るか",   options:VOCAL,  color:"#00b894" },
+  { key:"origin", title:"邦楽と洋楽、どっち？",   sub:"今の耳が求めてるのは",       options:ORIGIN, color:"#d63031" },
+  { key:"fame",   title:"知ってる曲？新しい曲？", sub:"最後の質問だよ",             options:FAME,   color:"#f39c12" }
+];
+var RESULT_INDEX = QUESTIONS.length;
+
+var state = { mood:null, cond:null, want:null, energy:null, tempo:null,
+              scene:null, vocal:null, origin:null, fame:null };
+var current = 0;
+var currentSong = null;
+var lastSignature = null;
+var advanceTimer = null;
+var slotTimer = null;
+var resultToken = 0;
+var previewCache = {};
+
+var track = document.getElementById("track");
+var viewport = document.getElementById("viewport");
+var resultSlide = document.getElementById("resultSlide");
+var backBtn = document.getElementById("backBtn");
+var progressText = document.getElementById("progressText");
+var progressFill = document.getElementById("progressFill");
+var audio = document.getElementById("audio");
+var playBtn = document.getElementById("playBtn");
+var player = document.getElementById("player");
+var playerLabel = document.getElementById("playerLabel");
+var playerNote = document.getElementById("playerNote");
+var seek = document.getElementById("seek");
+var seekFill = document.getElementById("seekFill");
+var curTimeEl = document.getElementById("curTime");
+var durTimeEl = document.getElementById("durTime");
+
+function labelOf(options, value){
+  for (var i = 0; i < options.length; i++) if (options[i][0] === value) return options[i][1];
+  return "";
+}
+
+/* ---------- スライド構築 ---------- */
+var slides = [];
+QUESTIONS.forEach(function(q, qi){
+  var slide = document.createElement("div");
+  slide.className = "slide";
+  var head = document.createElement("div");
+  head.className = "q-head";
+  var num = document.createElement("span");
+  num.className = "q-num";
+  num.style.background = q.color;
+  num.textContent = qi + 1;
+  var headText = document.createElement("div");
+  var h2 = document.createElement("h2");
+  h2.textContent = q.title;
+  var p = document.createElement("p");
+  p.textContent = q.sub;
+  headText.appendChild(h2);
+  headText.appendChild(p);
+  head.appendChild(num);
+  head.appendChild(headText);
+  slide.appendChild(head);
+
+  var pills = document.createElement("div");
+  pills.className = "pills" + (q.options.length === 3 ? " c3" : q.options.length === 6 ? " c6" : "");
+  pills.setAttribute("role", "group");
+  pills.setAttribute("aria-label", q.title);
+  q.options.forEach(function(opt){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "pill";
+    b.setAttribute("aria-pressed", "false");
+    b.dataset.value = opt[0];
+    b.innerHTML = opt[1] + "<small>" + opt[2] + "</small>";
+    b.addEventListener("click", function(){ answer(q.key, opt[0]); });
+    pills.appendChild(b);
+  });
+  slide.appendChild(pills);
+
+  if (qi === 0){
+    var wrap = document.createElement("div");
+    wrap.className = "random-wrap";
+    var rb = document.createElement("button");
+    rb.type = "button";
+    rb.className = "random-btn";
+    rb.textContent = "選ぶのも面倒… おまかせで決めて";
+    rb.addEventListener("click", randomAll);
+    wrap.appendChild(rb);
+    slide.appendChild(wrap);
+  }
+  track.insertBefore(slide, resultSlide);
+  slides.push(slide);
+});
+slides.push(resultSlide);
+
+function syncPressed(){
+  QUESTIONS.forEach(function(q, qi){
+    var pills = slides[qi].querySelectorAll(".pill");
+    Array.prototype.forEach.call(pills, function(b){
+      b.setAttribute("aria-pressed", b.dataset.value === state[q.key] ? "true" : "false");
+    });
+  });
+}
+
+function fitHeight(){
+  viewport.style.height = slides[current].offsetHeight + "px";
+}
+
+function goTo(index){
+  current = Math.max(0, Math.min(RESULT_INDEX, index));
+  track.style.transform = "translateX(" + (-current * 100) + "%)";
+  backBtn.hidden = current === 0;
+  if (current < RESULT_INDEX){
+    progressText.innerHTML = "質問 <b>" + (current + 1) + "</b> / " + QUESTIONS.length;
+    progressFill.style.width = (current / QUESTIONS.length * 100) + "%";
+  } else {
+    progressText.innerHTML = "<b>完成！</b>";
+    progressFill.style.width = "100%";
+  }
+  slides.forEach(function(s, i){
+    if (i === current){ s.removeAttribute("inert"); s.removeAttribute("aria-hidden"); }
+    else { s.setAttribute("inert", ""); s.setAttribute("aria-hidden", "true"); }
+  });
+  fitHeight();
+  if (current === RESULT_INDEX){
+    enterResult();
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(function(){
+      document.getElementById("card").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+    }, 60);
+  }
+}
+
+function answer(key, value){
+  state[key] = value;
+  syncPressed();
+  clearTimeout(advanceTimer);
+  advanceTimer = setTimeout(function(){ goTo(current + 1); }, 260);
+}
+
+backBtn.addEventListener("click", function(){
+  clearTimeout(advanceTimer);
+  if (current === RESULT_INDEX) stopAudio();
+  goTo(current - 1);
+});
+
+function randomAll(){
+  QUESTIONS.forEach(function(q){
+    state[q.key] = q.options[Math.floor(Math.random() * q.options.length)][0];
+  });
+  syncPressed();
+  goTo(RESULT_INDEX);
+}
+
+/* ---------- 曲選び(9問の重み付きマッチング) ---------- */
+function sceneMatches(tags, code, scene){
+  var tempo = +code[1], type = code[2];
+  function has(t){ return tags.indexOf(t) >= 0; }
+  switch (scene){
+    case "work":     return has("focus") || type === "i";
+    case "move":     return has("refresh") || has("boost");
+    case "chores":   return has("boost") || has("laugh") || has("energetic");
+    case "exercise": return tempo === 3 && (has("energetic") || has("boost"));
+    case "bath":     return has("calm");
+    case "sleep":    return has("sleep");
+  }
+  return false;
+}
+
+function scoreSong(song){
+  var tags = song[2].split(" ");
+  var code = song[5];
+  var energy = +code[0], tempo = +code[1], type = code[2], origin = code[3], fame = +code[4];
+  var score = Math.random() * 1.4;
+  if (tags.indexOf(state.want) >= 0) score += 5;
+  if (tags.indexOf(state.mood) >= 0) score += 4;
+  if (tags.indexOf(state.cond) >= 0) score += 3;
+
+  var wantEnergy = { high:3, mid:2, low:1 }[state.energy];
+  var dE = Math.abs(energy - wantEnergy);
+  score += dE === 0 ? 3 : dE === 1 ? 0.5 : -2.5;
+
+  var wantTempo = { fast:3, mid:2, slow:1 }[state.tempo];
+  var dT = Math.abs(tempo - wantTempo);
+  score += dT === 0 ? 3 : dT === 1 ? 0.5 : -2.5;
+
+  if (state.vocal === "inst")  score += type === "i" ? 7 : -7;
+  if (state.vocal === "vocal") score += type === "v" ? 3 : -5;
+
+  if (state.origin === "jp")   score += origin === "J" ? 4.5 : -4.5;
+  if (state.origin === "west") score += origin === "W" ? 4.5 : -4.5;
+
+  if (sceneMatches(tags, code, state.scene)) score += 3.5;
+  if (state.scene === "sleep" && tempo === 3) score -= 3;
+  if (state.scene === "exercise" && tempo === 1) score -= 2;
+
+  if (state.fame === "famous")    score += fame === 3 ? 3 : fame === 2 ? 1 : -1.5;
+  if (state.fame === "discovery") score += fame === 1 ? 4 : fame === 2 ? 2 : -1.5;
+
+  return score;
+}
+
+function pickSong(exclude){
+  var scored = SONGS
+    .filter(function(s){ return s !== exclude; })
+    .map(function(s){ return { song:s, score:scoreSong(s) }; })
+    .sort(function(a, b){ return b.score - a.score; });
+  var top = scored.slice(0, 6);
+  var weights = top.map(function(x){ return Math.exp((x.score - top[0].score) / 2.2); });
+  var total = weights.reduce(function(a, b){ return a + b; }, 0);
+  var r = Math.random() * total;
+  for (var i = 0; i < top.length; i++){
+    r -= weights[i];
+    if (r <= 0) return top[i].song;
+  }
+  return top[0].song;
+}
+
+/* ---------- 試聴プレビュー検索(Apple Music / iTunes Search API) ---------- */
+function normalize(str){
+  return (str || "")
+    .toLowerCase()
+    .replace(/\(.*?\)|（.*?）|\[.*?\]/g, "")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function matchPreview(results, song){
+  var titleForms = [song[0], TITLE_ALIAS[song[0]]].filter(Boolean).map(normalize);
+  var artistForms = [song[1], ARTIST_ALIAS[song[1]]].filter(Boolean).map(normalize);
+  var artistTokens = [];
+  [song[1], ARTIST_ALIAS[song[1]]].filter(Boolean).forEach(function(a){
+    a.split(/&|,| ft\.? | feat\.? /i).forEach(function(t){
+      var n = normalize(t);
+      if (n.length >= 3) artistTokens.push(n);
+    });
+  });
+  var best = null;
+  results.forEach(function(r, idx){
+    if (!r.previewUrl) return;
+    var candTitle = normalize(r.trackName);
+    var candArtist = normalize(r.artistName);
+    var tScore = 0;
+    titleForms.forEach(function(f){
+      if (!f) return;
+      if (f === candTitle) tScore = Math.max(tScore, 50);
+      else if (f.length >= 2 && candTitle.length >= 2 &&
+               (candTitle.indexOf(f) >= 0 || f.indexOf(candTitle) >= 0))
+        tScore = Math.max(tScore, 35);
+    });
+    var aScore = 0;
+    artistForms.forEach(function(f){
+      if (!f) return;
+      if (f === candArtist) aScore = Math.max(aScore, 30);
+      else if (candArtist.indexOf(f) >= 0 || f.indexOf(candArtist) >= 0)
+        aScore = Math.max(aScore, 22);
+    });
+    if (aScore === 0){
+      for (var i = 0; i < artistTokens.length; i++){
+        if (candArtist.indexOf(artistTokens[i]) >= 0){ aScore = 18; break; }
+      }
+    }
+    var shortTitle = titleForms[0] && titleForms[0].length <= 2;
+    var acceptable = (tScore >= 35 && (!shortTitle || aScore > 0)) ||
+                     (aScore >= 30 && idx === 0); // 日本ストアでタイトルがカタカナ表記の洋楽対策
+    if (!acceptable) return;
+    var total = tScore + aScore + (10 - idx) * 0.5;
+    if (!best || total > best.total) best = { url:r.previewUrl, total:total };
+  });
+  return best ? best.url : null;
+}
+
+function fetchPreview(term, song){
+  var url = "https://itunes.apple.com/search?term=" + encodeURIComponent(term) +
+            "&media=music&entity=song&country=JP&limit=10";
+  var opts = {};
+  var timer = null;
+  if (window.AbortController){
+    var ctrl = new AbortController();
+    opts.signal = ctrl.signal;
+    timer = setTimeout(function(){ ctrl.abort(); }, 8000);
+  }
+  return fetch(url, opts)
+    .then(function(res){ if (!res.ok) throw new Error("http " + res.status); return res.json(); })
+    .then(function(data){ clearTimeout(timer); return matchPreview(data.results || [], song); })
+    .catch(function(){ clearTimeout(timer); return undefined; }); // undefined = 通信エラー(キャッシュしない)
+}
+
+function lookupPreview(song){
+  var key = song[0] + "|" + song[1];
+  if (key in previewCache) return Promise.resolve(previewCache[key]);
+  var alias = ARTIST_ALIAS[song[1]];
+  var terms = [];
+  if (alias) terms.push(song[0] + " " + alias);
+  terms.push(song[0] + " " + song[1]);
+  function attempt(i){
+    if (i >= terms.length) return Promise.resolve(null);
+    return fetchPreview(terms[i], song).then(function(url){
+      if (url) { previewCache[key] = url; return url; }
+      if (url === null && i === terms.length - 1) previewCache[key] = null;
+      return attempt(i + 1);
+    });
+  }
+  return attempt(0);
+}
+
+/* ---------- プレイヤー ---------- */
+function fmt(sec){
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+function resetSeekUI(){
+  seekFill.style.width = "0%";
+  curTimeEl.textContent = "0:00";
+  durTimeEl.textContent = "0:30";
+  seek.setAttribute("aria-valuenow", "0");
+}
+function setPlayerLoading(){
+  player.hidden = false;
+  playBtn.disabled = true;
+  playBtn.classList.add("is-loading");
+  playBtn.classList.remove("is-playing");
+  playerLabel.innerHTML = "試聴を探してるよ…<span>Apple Musicのプレビュー</span>";
+  playerNote.textContent = "";
+  resetSeekUI();
+  if (current === RESULT_INDEX) fitHeight();
+}
+function setPlayerReady(url){
+  player.hidden = false;
+  playBtn.disabled = false;
+  playBtn.classList.remove("is-loading", "is-playing");
+  playBtn.setAttribute("aria-label", "試聴を再生");
+  playerLabel.innerHTML = "30秒試聴<span>Apple Musicのプレビュー</span>";
+  playerNote.textContent = "これは30秒の試聴だよ。フルで聴くなら下のボタンからどうぞ。";
+  audio.src = url;
+  resetSeekUI();
+  if (current === RESULT_INDEX) fitHeight();
+}
+function setPlayerNone(){
+  player.hidden = true;
+  playBtn.classList.remove("is-loading", "is-playing");
+  playerNote.textContent = "この曲の試聴は見つからなかった…。下のボタンから聴いてね。";
+  if (current === RESULT_INDEX) fitHeight();
+}
+function stopAudio(){
+  if (!audio.paused) audio.pause();
+  playBtn.classList.remove("is-playing");
+  playBtn.setAttribute("aria-label", "試聴を再生");
+  var vinyl = document.getElementById("vinyl");
+  if (vinyl) vinyl.classList.remove("playing");
+}
+
+playBtn.addEventListener("click", function(){
+  if (!audio.src) return;
+  if (audio.paused){
+    var p = audio.play();
+    if (p && p.catch) p.catch(function(){
+      playerNote.textContent = "再生できなかった…。下のボタンから聴いてね。";
+    });
+  } else {
+    audio.pause();
+  }
+});
+audio.addEventListener("play", function(){
+  playBtn.classList.add("is-playing");
+  playBtn.setAttribute("aria-label", "試聴を一時停止");
+  document.getElementById("vinyl").classList.add("playing");
+});
+audio.addEventListener("pause", function(){
+  playBtn.classList.remove("is-playing");
+  playBtn.setAttribute("aria-label", "試聴を再生");
+  document.getElementById("vinyl").classList.remove("playing");
+});
+audio.addEventListener("ended", function(){
+  playBtn.classList.remove("is-playing");
+  document.getElementById("vinyl").classList.remove("playing");
+  resetSeekUI();
+});
+audio.addEventListener("loadedmetadata", function(){
+  durTimeEl.textContent = fmt(audio.duration);
+  seek.setAttribute("aria-valuemax", Math.round(audio.duration) || 30);
+});
+audio.addEventListener("timeupdate", function(){
+  if (audio.duration > 0){
+    seekFill.style.width = (audio.currentTime / audio.duration * 100) + "%";
+    seek.setAttribute("aria-valuenow", Math.round(audio.currentTime));
+  }
+  curTimeEl.textContent = fmt(audio.currentTime);
+});
+audio.addEventListener("error", function(){
+  if (audio.src) setPlayerNone();
+});
+seek.addEventListener("click", function(e){
+  if (!audio.duration) return;
+  var rect = seek.getBoundingClientRect();
+  var ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  audio.currentTime = ratio * audio.duration;
+});
+seek.addEventListener("keydown", function(e){
+  if (!audio.duration) return;
+  if (e.key === "ArrowRight"){ audio.currentTime = Math.min(audio.duration, audio.currentTime + 5); e.preventDefault(); }
+  if (e.key === "ArrowLeft"){ audio.currentTime = Math.max(0, audio.currentTime - 5); e.preventDefault(); }
+});
+
+/* ---------- 結果表示 ---------- */
+var WANT_PHRASE = {
+  boost:"元気を出したい今のあなたに",
+  calm:"落ち着きたい今のあなたに",
+  cry:"思いきり泣きたい今のあなたに",
+  focus:"集中したい今のあなたに",
+  laugh:"笑いたい今のあなたに",
+  sleep:"ぐっすり眠りたい今のあなたに",
+  refresh:"気分転換したい今のあなたに",
+  push:"一歩踏み出したい今のあなたに"
+};
+
+function shareText(song){
+  return "今の私に合う1曲は『" + song[0] + "』／" + song[1] + " でした🎵\n" +
+    "気分：" + labelOf(MOODS, state.mood) + "／体：" + labelOf(CONDS, state.cond) +
+    "／なりたい：" + labelOf(WANTS, state.want) + "\n#今の気分に合う曲";
+}
+
+function showSong(song){
+  currentSong = song;
+  var vinyl = document.getElementById("vinyl");
+  vinyl.style.setProperty("--hue", song[4]);
+  var titleEl = document.getElementById("songTitle");
+  titleEl.textContent = song[0];
+  titleEl.classList.remove("slot");
+  document.getElementById("songArtist").textContent = song[1];
+  document.getElementById("songReason").innerHTML =
+    "<b>" + WANT_PHRASE[state.want] + "。</b>" + song[3];
+  var chips = document.getElementById("chips");
+  chips.innerHTML = "";
+  QUESTIONS.forEach(function(q){
+    var c = document.createElement("span");
+    c.className = "chip";
+    c.textContent = labelOf(q.options, state[q.key]);
+    chips.appendChild(c);
+  });
+  var q = encodeURIComponent(song[0] + " " + song[1]);
+  document.getElementById("ytLink").href = "https://www.youtube.com/results?search_query=" + q;
+  document.getElementById("spLink").href = "https://open.spotify.com/search/" + q;
+  document.getElementById("xLink").href =
+    "https://x.com/intent/post?text=" + encodeURIComponent(shareText(song));
+  document.getElementById("copyBtn").textContent = "結果をコピー";
+  resultSlide.classList.remove("pop");
+  void resultSlide.offsetWidth;
+  resultSlide.classList.add("pop");
+  fitHeight();
+}
+
+function runResult(song){
+  var token = ++resultToken;
+  stopAudio();
+  audio.removeAttribute("src");
+  setPlayerLoading();
+  lookupPreview(song).then(function(url){
+    if (token !== resultToken) return;
+    if (url) setPlayerReady(url);
+    else setPlayerNone();
+  });
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  clearInterval(slotTimer);
+  if (reduce){ showSong(song); return; }
+  var titleEl = document.getElementById("songTitle");
+  var artistEl = document.getElementById("songArtist");
+  titleEl.classList.add("slot");
+  var ticks = 0;
+  slotTimer = setInterval(function(){
+    var s = SONGS[Math.floor(Math.random() * SONGS.length)];
+    titleEl.textContent = s[0];
+    artistEl.textContent = s[1];
+    ticks++;
+    if (ticks >= 9){
+      clearInterval(slotTimer);
+      slotTimer = null;
+      showSong(song);
+    }
+  }, 85);
+}
+
+function enterResult(){
+  var signature = JSON.stringify(state);
+  if (signature === lastSignature && currentSong){
+    fitHeight();
+    return;
+  }
+  lastSignature = signature;
+  runResult(pickSong(currentSong));
+}
+
+document.getElementById("againBtn").addEventListener("click", function(){
+  runResult(pickSong(currentSong));
+});
+document.getElementById("restartBtn").addEventListener("click", function(){
+  clearTimeout(advanceTimer);
+  clearInterval(slotTimer);
+  resultToken++;
+  stopAudio();
+  QUESTIONS.forEach(function(q){ state[q.key] = null; });
+  currentSong = null;
+  lastSignature = null;
+  syncPressed();
+  goTo(0);
+});
+document.getElementById("copyBtn").addEventListener("click", function(){
+  if (!currentSong) return;
+  var text = shareText(currentSong);
+  var btn = this;
+  function done(){ btn.textContent = "コピーしたよ"; }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); }
+    catch (e){ btn.textContent = "コピーできなかった"; }
+    document.body.removeChild(ta);
+  }
+});
+
+window.addEventListener("resize", fitHeight);
+window.addEventListener("load", fitHeight);
+goTo(0);
+</script>
+</body>
+</html>

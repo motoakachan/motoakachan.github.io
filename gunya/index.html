@@ -1,0 +1,1701 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>ぐにゃ足オリンピック</title>
+<meta name="description" content="上半身ぐにゃぐにゃの選手の足をドラッグして走らせる、50m走と走り幅跳びのブラウザゲーム。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#dff1ff; --ink:#17324f; --panel:#ffffff; --panel-ink:#17324f;
+    --accent:#e63b2e; --accent2:#ffb020; --blue:#1d7fd1; --muted:#5a7186;
+    --chip:#ffffffcc; --line:#b9d6ee;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0d1b2c; --ink:#e8f3fd; --panel:#16283d; --panel-ink:#e8f3fd;
+      --muted:#a9bfd2; --chip:#16283dcc; --line:#2b435e; }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    user-select:none; -webkit-user-select:none; overscroll-behavior:none;
+  }
+  main{max-width:1080px;margin:0 auto;padding:10px 12px 18px;}
+  .hud{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:8px;}
+  .chip{
+    background:var(--chip);border:2px solid var(--line);border-radius:14px;
+    padding:5px 14px 6px;min-height:48px;display:flex;flex-direction:column;justify-content:center;
+  }
+  .chip .lab{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.08em;line-height:1.1;white-space:nowrap;}
+  .chip .val{font-size:21px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums;}
+  .chip.event{flex:1 1 auto;}
+  .chip.event .val{color:var(--accent);}
+  .event-lines{display:flex;flex-direction:column;line-height:1.08;}
+  .event-lines .ev-no{font-size:13px;font-weight:900;color:var(--muted);letter-spacing:.08em;white-space:nowrap;}
+  .event-lines .ev-name{font-size:21px;font-weight:900;color:var(--accent);white-space:nowrap;}
+  #muteBtn{
+    margin-left:auto;border:2px solid var(--line);background:var(--chip);color:var(--ink);
+    border-radius:14px;font:inherit;font-weight:700;font-size:14px;padding:0 16px;min-height:48px;cursor:pointer;
+  }
+  /* 進捗バー（YouTubeの再生バー風） */
+  .progress-wrap{
+    background:var(--chip);border:2px solid var(--line);border-radius:14px;
+    padding:6px 14px 4px;margin-bottom:8px;
+  }
+  .progress-labels{
+    display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+    font-size:12px;font-weight:900;color:var(--muted);line-height:1.25;white-space:nowrap;
+  }
+  .progress-labels .status{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums;}
+  .progress-labels .status.hot{color:var(--accent);}
+  .progress-track{
+    position:relative;height:12px;border-radius:999px;margin:9px 8px 20px;
+    background:rgba(90,113,134,.32);
+  }
+  .progress-fill{
+    position:absolute;left:0;top:0;height:100%;width:0%;border-radius:999px;
+    background:#e63b2e;z-index:1;
+  }
+  .progress-zone{
+    position:absolute;top:0;height:100%;display:none;border-radius:0 999px 999px 0;
+    background:repeating-linear-gradient(45deg,#f2d492 0 8px,#e8c67e 8px 16px);
+  }
+  .progress-tick{
+    position:absolute;top:-3px;width:3px;height:18px;border-radius:2px;
+    background:rgba(255,255,255,.85);transform:translateX(-50%);z-index:1;
+  }
+  .progress-line{
+    position:absolute;top:-5px;width:5px;height:22px;border-radius:2px;display:none;
+    background:#fff;box-shadow:0 0 0 2px #17324f;transform:translateX(-50%);z-index:2;
+  }
+  .progress-line span{
+    position:absolute;top:24px;left:50%;transform:translateX(-50%);
+    background:#17324f;color:#fff;font-size:11px;font-weight:900;line-height:1;
+    padding:3px 7px;border-radius:999px;white-space:nowrap;
+  }
+  .progress-rival{
+    position:absolute;top:50%;width:13px;height:13px;border-radius:50%;opacity:.55;
+    border:2px solid #fff;transform:translate(-50%,-50%);z-index:2;
+  }
+  .progress-player{
+    position:absolute;top:50%;left:0%;width:23px;height:23px;border-radius:50%;
+    background:#e63b2e;border:3px solid #fff;box-shadow:0 2px 7px rgba(0,0,0,.4);
+    transform:translate(-50%,-50%);z-index:3;
+  }
+  .progress-player.hot{animation:progHot .35s ease infinite alternate;}
+  @keyframes progHot{
+    from{transform:translate(-50%,-50%) scale(1);}
+    to{transform:translate(-50%,-50%) scale(1.28);}
+  }
+  .stage{
+    position:relative;border-radius:20px;overflow:hidden;
+    box-shadow:0 10px 30px rgba(10,50,90,.28), inset 0 0 0 3px rgba(255,255,255,.35);
+    height:clamp(380px,56dvh,600px);background:#8fd3ff;
+  }
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;}
+  canvas:active{cursor:grabbing;}
+  #commentary{
+    position:absolute;top:10px;left:50%;transform:translateX(-50%);
+    max-width:92%;background:rgba(10,35,60,.82);color:#fff;font-weight:900;
+    font-size:clamp(15px,3.6vw,22px);padding:7px 18px;border-radius:999px;
+    text-align:center;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  #commentary.pop{animation:pop .35s ease;}
+  @keyframes pop{0%{transform:translateX(-50%) scale(.8);}60%{transform:translateX(-50%) scale(1.07);}100%{transform:translateX(-50%) scale(1);}}
+  /* やり直すボタン：プレイ中だけ画面右上に常時表示（足の操作・進捗バーの邪魔にならない位置） */
+  #restartBtn{
+    position:absolute;top:10px;right:10px;z-index:4;display:none;
+    border:none;cursor:pointer;font:inherit;font-weight:900;font-size:15px;
+    color:#4a2c00;background:linear-gradient(#ffd24d,#ffb020);
+    border-radius:999px;padding:10px 16px;min-height:48px;
+    box-shadow:0 4px 0 #b97a00,0 6px 16px rgba(0,20,45,.35);
+    transition:transform .06s, box-shadow .06s;
+  }
+  #restartBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #b97a00,0 4px 10px rgba(0,20,45,.35);}
+  body[data-phase="countdown"] #restartBtn,
+  body[data-phase="race"] #restartBtn,
+  body[data-phase="raceDone"] #restartBtn,
+  body[data-phase="jumpCount"] #restartBtn,
+  body[data-phase="jumpRun"] #restartBtn,
+  body[data-phase="jumpAir"] #restartBtn,
+  body[data-phase="jumpDone"] #restartBtn{display:block;}
+  #countdown{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    font-size:clamp(64px,18vw,150px);font-weight:900;color:#fff;pointer-events:none;
+    text-shadow:0 6px 0 rgba(10,50,90,.45),0 0 44px rgba(255,176,32,.8);
+  }
+  .overlay{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(8,30,55,.45);padding:14px;z-index:5;
+  }
+  .overlay.show{display:flex;}
+  .panel{
+    background:var(--panel);color:var(--panel-ink);border-radius:22px;
+    padding:20px 22px;max-width:560px;width:100%;text-align:center;
+    box-shadow:0 16px 44px rgba(0,20,45,.4);max-height:100%;overflow:auto;
+  }
+  .panel h1{margin:0 0 4px;font-size:clamp(28px,7vw,42px);font-weight:900;line-height:1.15;}
+  .panel h1 .r{color:var(--accent);} .panel h1 .b{color:var(--blue);} .panel h1 .y{color:#e89400;}
+  .panel h2{margin:0 0 6px;font-size:clamp(24px,6vw,34px);font-weight:900;}
+  .panel p{margin:6px 0;font-size:16px;font-weight:700;line-height:1.55;}
+  .panel .small{font-size:13px;color:var(--muted);font-weight:700;}
+  .howto{display:flex;gap:10px;justify-content:center;align-items:center;margin:10px 0 4px;flex-wrap:wrap;}
+  .howto figure{margin:0;}
+  .howto figcaption{font-size:13px;font-weight:900;margin-top:2px;}
+  .bigbtn{
+    display:inline-block;border:none;cursor:pointer;font:inherit;font-weight:900;
+    background:var(--accent);color:#fff;font-size:21px;border-radius:999px;
+    padding:14px 40px;min-height:56px;margin-top:12px;
+    box-shadow:0 6px 0 #a51f14;transition:transform .06s, box-shadow .06s;
+  }
+  .bigbtn:active{transform:translateY(4px);box-shadow:0 2px 0 #a51f14;}
+  .subbtn{
+    display:inline-block;border:3px solid var(--blue);cursor:pointer;font:inherit;font-weight:900;
+    background:transparent;color:var(--blue);font-size:16px;border-radius:999px;
+    padding:10px 24px;min-height:50px;margin:12px 4px 0;
+  }
+  @media (prefers-color-scheme: dark){ .subbtn{color:#7cc4ff;border-color:#7cc4ff;} }
+  .medal{font-size:76px;line-height:1.1;}
+  .resultgrid{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0 2px;}
+  .resultgrid .box{
+    border:3px solid var(--line);border-radius:16px;padding:8px 18px;min-width:140px;
+  }
+  .resultgrid .lab{font-size:12px;font-weight:900;color:var(--muted);letter-spacing:.06em;}
+  .resultgrid .val{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;}
+  .sharetext{
+    background:rgba(127,170,210,.14);border-radius:12px;padding:10px 12px;
+    font-size:14px;font-weight:700;line-height:1.6;margin-top:12px;text-align:left;
+    user-select:text;-webkit-user-select:text;
+  }
+  .controls{display:flex;gap:10px;margin-top:10px;align-items:stretch;}
+  .footbtn{
+    flex:1;border:none;cursor:pointer;font:inherit;font-weight:900;color:#fff;
+    font-size:19px;border-radius:18px;min-height:64px;padding:8px 4px;
+    box-shadow:0 5px 0 rgba(0,0,0,.28);touch-action:none;
+  }
+  .footbtn small{display:block;font-size:11px;font-weight:700;opacity:.9;}
+  .footbtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.28);}
+  #leftFoot{background:#1d7fd1;} #rightFoot{background:#e63b2e;}
+  #jumpBtn{
+    flex:1.4;border:none;cursor:pointer;font:inherit;font-weight:900;color:#4a2c00;
+    font-size:28px;border-radius:18px;min-height:64px;padding:8px 4px;display:none;
+    background:linear-gradient(#ffd24d,#ffb020);box-shadow:0 6px 0 #b97a00;touch-action:none;
+  }
+  #jumpBtn small{display:block;font-size:11px;font-weight:900;}
+  #jumpBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #b97a00;}
+  #jumpBtn.hot{animation:hot .4s ease infinite alternate;}
+  @keyframes hot{from{filter:brightness(1);}to{filter:brightness(1.22);transform:scale(1.03);}}
+  .hint{text-align:center;font-size:13px;font-weight:700;color:var(--muted);margin-top:8px;line-height:1.6;}
+  @media (max-width:600px){
+    main{padding:8px 8px 14px;}
+    .hud{flex-wrap:nowrap;gap:6px;}
+    .chip{padding:4px 9px 5px;min-height:44px;border-radius:12px;}
+    .chip .val{font-size:16px;white-space:nowrap;}
+    .chip.event{min-width:0;}
+    .chip.event .val{font-size:15px;overflow:hidden;text-overflow:ellipsis;}
+    .event-lines .ev-no{font-size:11px;}
+    .event-lines .ev-name{font-size:17px;}
+    #muteBtn{min-height:44px;padding:0 10px;font-size:13px;border-radius:12px;}
+    .stage{height:clamp(360px,52dvh,520px);}
+    /* 実況の吹き出しが「やり直す」ボタンに隠れないよう左へ寄せ、少し小さくして全文見せる */
+    #commentary{left:calc(50% - 60px);max-width:calc(100% - 132px);font-size:13px;padding:7px 12px;}
+    .progress-wrap{padding:5px 10px 2px;border-radius:12px;}
+    .progress-labels{font-size:11px;}
+    .progress-labels .status{font-size:14px;}
+    .overlay{padding:8px;}
+    .panel{padding:14px 14px 16px;border-radius:18px;}
+    .panel h1{font-size:29px;}
+    .panel p{font-size:14px;margin:4px 0;}
+    .howto{flex-wrap:nowrap;gap:6px;margin:6px 0 2px;}
+    .howto figure{flex:1 1 0;min-width:0;}
+    .howto svg{width:100%;height:auto;max-width:140px;}
+    .howto figcaption{font-size:12px;}
+    .bigbtn{font-size:19px;padding:12px 34px;min-height:52px;margin-top:9px;}
+    .medal{font-size:56px;}
+    .resultgrid .box{min-width:118px;padding:6px 12px;}
+    .resultgrid .val{font-size:21px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    #commentary.pop,#jumpBtn.hot,.progress-player.hot{animation:none;}
+  }
+</style>
+</head>
+<body data-phase="title">
+<main>
+  <div class="hud">
+    <div class="chip event"><span class="val event-lines" id="hudEvent"><span class="ev-no">第1種目</span><span class="ev-name">50m走</span></span></div>
+    <div class="chip"><span class="lab" id="hudLab1">タイム</span><span class="val" id="hudVal1">--.--</span></div>
+    <div class="chip"><span class="lab" id="hudLab2">順位</span><span class="val" id="hudVal2">-</span></div>
+    <button id="muteBtn" type="button" aria-label="音のオン・オフ">音 ON</button>
+  </div>
+
+  <div class="progress-wrap" aria-label="進捗">
+    <div class="progress-labels">
+      <span id="progLeft">スタート</span>
+      <span class="status" id="progStatus">ゴールまで あと50.0m</span>
+      <span id="progRight">⚑ ゴール</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-zone" id="progZone"></div>
+      <div class="progress-fill" id="progFill"></div>
+      <div class="progress-tick" id="progTick1" style="left:33.33%"></div>
+      <div class="progress-tick" id="progTick2" style="left:66.67%"></div>
+      <div class="progress-line" id="progLine"><span>踏切</span></div>
+      <div class="progress-rival" id="progRival0" style="background:#1d7fd1"></div>
+      <div class="progress-rival" id="progRival1" style="background:#22a35a"></div>
+      <div class="progress-rival" id="progRival2" style="background:#f2b705"></div>
+      <div class="progress-player" id="progPlayer"></div>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div id="commentary">上半身に力は入っていません</div>
+    <div id="countdown"></div>
+    <button id="restartBtn" type="button" aria-label="今の種目を最初からやり直す">↺ やり直す</button>
+
+    <div class="overlay show" id="ovTitle">
+      <div class="panel">
+        <h1><span class="r">ぐにゃ</span><span class="b">足</span><span class="y">オリンピック</span></h1>
+        <p>選手の上半身・腕・首には、まったく力が入っていません。<br>動かせるのは<b>左右の足だけ</b>です。</p>
+        <div class="howto">
+          <figure>
+            <svg width="150" height="118" viewBox="0 0 150 118" role="img" aria-label="足をドラッグして運ぶ図">
+              <line x1="6" y1="104" x2="144" y2="104" stroke="#c96a4a" stroke-width="5" stroke-linecap="round"/>
+              <path d="M62 38 Q56 56 60 72" fill="none" stroke="#17324f" stroke-width="6" stroke-linecap="round"/>
+              <circle cx="58" cy="26" r="11" fill="#ffd9b3" stroke="#17324f" stroke-width="3"/>
+              <path d="M60 46 Q42 56 40 74 M61 47 Q76 60 72 78" fill="none" stroke="#17324f" stroke-width="5" stroke-linecap="round"/>
+              <path d="M60 72 L46 88 L44 103" fill="none" stroke="#1d7fd1" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M60 72 L84 84 L104 96" fill="none" stroke="#e63b2e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+              <ellipse cx="106" cy="98" rx="10" ry="6" fill="#e63b2e"/>
+              <path d="M92 66 Q112 62 124 74" fill="none" stroke="#e89400" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>
+              <path d="M124 74 l-11 -1 l5 9 z" fill="#e89400"/>
+              <circle cx="106" cy="98" r="15" fill="none" stroke="#ffb020" stroke-width="3" stroke-dasharray="5 5"/>
+            </svg>
+            <figcaption>足をつかんで前へ運ぶ</figcaption>
+          </figure>
+          <figure>
+            <svg width="150" height="118" viewBox="0 0 150 118" role="img" aria-label="左右交互に運ぶ図">
+              <line x1="6" y1="104" x2="144" y2="104" stroke="#c96a4a" stroke-width="5" stroke-linecap="round"/>
+              <text x="30" y="52" font-size="30" font-weight="900" fill="#1d7fd1" text-anchor="middle">左</text>
+              <text x="78" y="52" font-size="24" font-weight="900" fill="#5a7186" text-anchor="middle">→</text>
+              <text x="118" y="52" font-size="30" font-weight="900" fill="#e63b2e" text-anchor="middle">右</text>
+              <ellipse cx="30" cy="92" rx="17" ry="9" fill="#1d7fd1"/>
+              <ellipse cx="118" cy="92" rx="17" ry="9" fill="#e63b2e"/>
+              <path d="M48 78 Q74 62 100 78" fill="none" stroke="#e89400" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>
+            </svg>
+            <figcaption>左・右・左・右と交互に！</figcaption>
+          </figure>
+        </div>
+        <p>第1種目 <b>50m走</b> → 第2種目 <b>走り幅跳び</b></p>
+        <p class="small">雑に速く動かすと転びます。でもすぐ起きます。キーボードは A / D でも一歩出せます。</p>
+        <button class="bigbtn" id="startBtn" type="button">出場する！</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="ovJumpIntro">
+      <div class="panel">
+        <h2>第2種目：走り幅跳び</h2>
+        <p id="jumpIntroText">同じように足を運んで助走しよう。</p>
+        <p>白い踏切板の近くで、大きな<b>「跳ぶ！」</b>ボタンを押す！<br>板を越えて走るとファウル（1回だけやり直せるよ）。</p>
+        <p class="small">助走の速さと、踏切のタイミングで飛距離が決まります。空中でも体はぐにゃぐにゃです。</p>
+        <button class="bigbtn" id="jumpStartBtn" type="button">助走スタート</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="ovFoul">
+      <div class="panel">
+        <h2>ファウル！</h2>
+        <p>踏切板を越えてしまいました。<br>上半身だけ先に砂場へ行きたかったようです。</p>
+        <p class="small">救済でもう1回だけ跳べます。</p>
+        <button class="bigbtn" id="foulRetryBtn" type="button">もう1回跳ぶ</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="ovResult">
+      <div class="panel">
+        <div class="medal" id="medalEmoji">🏅</div>
+        <h2 id="medalName">金メダル</h2>
+        <p id="medalComment"></p>
+        <div class="resultgrid">
+          <div class="box"><div class="lab">50m走</div><div class="val" id="resRace">-</div></div>
+          <div class="box"><div class="lab">走り幅跳び</div><div class="val" id="resJump">-</div></div>
+        </div>
+        <div class="sharetext" id="shareText"></div>
+        <div>
+          <button class="subbtn" id="copyBtn" type="button">結果をコピー</button>
+          <button class="subbtn" id="xBtn" type="button">Xでシェア</button>
+        </div>
+        <button class="bigbtn" id="againBtn" type="button">もう一度出場</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="footbtn" id="leftFoot" type="button">左足<small>タップで一歩（Aキー）</small></button>
+    <button id="jumpBtn" type="button">跳ぶ！<small>踏切板の近くで押そう（スペース）</small></button>
+    <button class="footbtn" id="rightFoot" type="button">右足<small>タップで一歩（Dキー）</small></button>
+  </div>
+  <p class="hint">基本は選手の<b>足を直接ドラッグ</b>して前へ運んで離すだけ。2本指で左右同時に運んでもOK。<br>置いた足を後ろへ引くと「蹴り」で加速します。</p>
+</main>
+
+<script>
+"use strict";
+/* ============ 基本セットアップ ============ */
+var cv = document.getElementById("cv");
+var ctx = cv.getContext("2d");
+var stageEl = document.getElementById("stage");
+var W = 800, H = 500, DPR = 1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = stageEl.clientWidth; H = stageEl.clientHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+}
+window.addEventListener("resize", resize); resize();
+
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function rand(a,b){ return a + Math.random()*(b-a); }
+
+/* ============ 音（WebAudioシンセ） ============ */
+var AC = null, muted = false;
+function audio(){
+  if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(AC && AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(f0,f1,dur,type,vol){
+  if(muted) return; var ac = audio(); if(!ac) return;
+  var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(f0,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30,f1), t+dur);
+  g.gain.setValueAtTime(vol||0.12,t);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+dur+0.02);
+}
+function noiseBurst(dur,vol,freq){
+  if(muted) return; var ac = audio(); if(!ac) return;
+  var n = Math.floor(ac.sampleRate*dur), buf = ac.createBuffer(1,n,ac.sampleRate);
+  var d = buf.getChannelData(0);
+  for(var i=0;i<n;i++) d[i] = (Math.random()*2-1)*(1-i/n);
+  var src = ac.createBufferSource(); src.buffer = buf;
+  var f = ac.createBiquadFilter(); f.type="bandpass"; f.frequency.value=freq||900;
+  var g = ac.createGain(); g.gain.value = vol||0.15;
+  src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+}
+var sfx = {
+  beep:function(final){ tone(final?880:440, final?880:440, final?0.45:0.18, "square", 0.07); },
+  step:function(){ tone(rand(500,700), rand(900,1200), 0.07, "sine", 0.045); },
+  kick:function(){ tone(300,900,0.12,"triangle",0.1); noiseBurst(0.08,0.05,1600); },
+  fall:function(){ tone(500,90,0.4,"sawtooth",0.06); noiseBurst(0.25,0.12,300); },
+  jump:function(){ tone(350,1100,0.28,"sine",0.12); },
+  land:function(){ noiseBurst(0.3,0.2,500); tone(160,60,0.25,"sine",0.14); },
+  cheer:function(){ noiseBurst(1.1,0.16,1100); setTimeout(function(){noiseBurst(0.9,0.12,1400);},250); },
+  whistle:function(){ tone(2200,2200,0.35,"square",0.05); }
+};
+document.getElementById("muteBtn").addEventListener("click", function(){
+  muted = !muted; this.textContent = muted ? "音 OFF" : "音 ON";
+  if(!muted) audio();
+});
+
+/* ============ 選手モデル ============ */
+var SKINS = ["#ffd9b3","#f2b98a","#c98a5e","#8a5a3b"];
+function makeAthlete(opts){
+  return {
+    name:opts.name, color:opts.color, dark:opts.dark, skin:opts.skin, hair:opts.hair,
+    lane:opts.lane, isPlayer:!!opts.isPlayer, aiSpeed:opts.aiSpeed||0,
+    x:0, y:0.92, vx:0, vy:0, lean:0, leanV:0, wobble:0,
+    feet:[{x:-0.28,y:0,planted:true,drag:null,anim:null},
+          {x: 0.28,y:0,planted:true,drag:null,anim:null}],
+    lastFoot:-1, lastStepAt:0, phase:rand(0,6), fallen:0, finished:false, finishTime:0,
+    armSwing:rand(0,6), headLag:0, headLagV:0, spin:0, air:false, landed:false,
+    aiDelay:opts.aiDelay||0, aiFallAt:opts.aiFallAt||-1, dust:[]
+  };
+}
+var player, rivals = [];
+function resetAthletes(startX){
+  player = makeAthlete({name:"あなた",color:"#e63b2e",dark:"#a51f14",skin:SKINS[0],hair:"#3a2a1c",lane:3,isPlayer:true});
+  rivals = [
+    makeAthlete({name:"あお選手",color:"#1d7fd1",dark:"#0f4d84",skin:SKINS[1],hair:"#141414",lane:0,aiSpeed:5.6,aiDelay:0.15}),
+    makeAthlete({name:"みどり選手",color:"#22a35a",dark:"#14663a",skin:SKINS[2],hair:"#241a12",lane:1,aiSpeed:5.1,aiDelay:0.3,aiFallAt:rand(22,32)}),
+    makeAthlete({name:"きいろ選手",color:"#f2b705",dark:"#b97a00",skin:SKINS[3],hair:"#0d0d0d",lane:2,aiSpeed:4.5,aiDelay:0.45})
+  ];
+  [player].concat(rivals).forEach(function(a){
+    a.x = startX; a.feet[0].x = startX-0.28; a.feet[1].x = startX+0.28;
+  });
+}
+resetAthletes(0);
+
+/* ============ ゲーム状態 ============ */
+var phase = "title"; /* title, countdown, race, raceDone, jumpIntro, jumpCount, jumpRun, jumpAir, jumpDone, foul, result */
+var eventNo = 1;
+var raceTime = 0, raceRank = 0, raceResultTime = 0;
+var jumpDist = 0, jumpAttemptsLeft = 1, jumpResult = null;
+var camX = -1.1, camZoom = 1, shake = 0, elapsed = 0;
+var commentaryTimer = 0;
+var flowToken = 0; /* やり直し時に古いカウントダウン・遷移タイマーを無効化する */
+
+var hudEvent = document.getElementById("hudEvent");
+function setEventHud(no, name){
+  hudEvent.innerHTML = '<span class="ev-no">' + no + '</span><span class="ev-name">' + name + '</span>';
+}
+var hudLab1 = document.getElementById("hudLab1"), hudVal1 = document.getElementById("hudVal1");
+var hudLab2 = document.getElementById("hudLab2"), hudVal2 = document.getElementById("hudVal2");
+var commentaryEl = document.getElementById("commentary");
+var countdownEl = document.getElementById("countdown");
+var jumpBtn = document.getElementById("jumpBtn");
+var progLeft = document.getElementById("progLeft");
+var progStatus = document.getElementById("progStatus");
+var progRight = document.getElementById("progRight");
+var progFill = document.getElementById("progFill");
+var progZone = document.getElementById("progZone");
+var progLine = document.getElementById("progLine");
+var progTick1 = document.getElementById("progTick1");
+var progTick2 = document.getElementById("progTick2");
+var progPlayer = document.getElementById("progPlayer");
+var progRivals = [0,1,2].map(function(i){ return document.getElementById("progRival"+i); });
+
+function setPhase(p){ phase = p; document.body.setAttribute("data-phase", p); }
+function say(text, hold){
+  commentaryEl.textContent = text;
+  commentaryEl.classList.remove("pop"); void commentaryEl.offsetWidth;
+  commentaryEl.classList.add("pop");
+  commentaryTimer = hold || 2.6;
+}
+function showOverlay(id){
+  ["ovTitle","ovJumpIntro","ovFoul","ovResult"].forEach(function(o){
+    document.getElementById(o).classList.toggle("show", o===id);
+  });
+}
+
+/* ============ レイアウト計算 ============ */
+/* カメラを選手に寄せる：選手の全身がステージ高さの約4割を占める大きさにする */
+function baseScale(){ return clamp(Math.min(W*0.29, H*0.26), 80, 165); }
+/* 走り幅跳びでは踏切板に近づくほど camZoom が下がり、カメラが滑らかに引く */
+function effScale(){ return baseScale()*camZoom; }
+function smooth01(t){ t = clamp(t,0,1); return t*t*(3-2*t); }
+/* 踏切板への近さ 0（遠い）〜1（板の上）。助走開始 -14m、板は 0m */
+function boardProximity(){ return smooth01((11 + player.x)/11); }
+function targetZoom(){
+  if(eventNo!==2) return 1;
+  if((phase==="jumpDone"||phase==="result") && jumpResult>0){
+    /* 着地後は踏切板から着地点までが収まるまで引く（小さくなりすぎない範囲で） */
+    var viewAtFull = W/baseScale();
+    return clamp(viewAtFull/(jumpResult+2.6), 0.48, 0.62);
+  }
+  if(phase==="jumpAir") return 0.55;
+  if(phase==="jumpRun"||phase==="foul") return lerp(1, 0.55, boardProximity());
+  return 1;
+}
+function laneScale(lane){ return [0.62,0.74,0.86,1.0][lane]; }
+function laneGroundY(lane){
+  /* 操作する選手（lane 3）の足元は縦78%付近。全身と両足が常に見え、下端で切れない */
+  var top = H*0.56, bottom = H*0.78;
+  return top + (bottom-top)*(lane/3);
+}
+function camAnchor(){
+  /* 板に近づくほど選手を左寄りに置き、板と砂場の入口を右側に見せる */
+  if(eventNo===2 && phase==="jumpRun") return lerp(0.3, 0.22, boardProximity());
+  if(eventNo===2 && phase==="jumpAir") return 0.32;
+  return 0.3;
+}
+function camForPlayerX(px){
+  var viewW = W/(effScale()*laneScale(3));
+  return px - viewW*camAnchor();
+}
+function worldToScreenX(wx, lane){
+  var s = effScale()*laneScale(lane);
+  return (wx - camX) * s;
+}
+function screenToWorld(sx, sy){
+  var s = effScale()*laneScale(3);
+  return { x: camX + sx/s, y: (laneGroundY(3)-sy)/s };
+}
+
+/* ============ 足の操作（ドラッグ） ============ */
+var pointers = {}; /* pointerId -> {foot:0|1, grabX, grabY, moved} */
+function footScreenPos(i){
+  var f = player.feet[i], s = effScale()*laneScale(3);
+  return { x: worldToScreenX(f.x,3), y: laneGroundY(3) - f.y*s };
+}
+function canControl(){
+  return (phase==="race" || phase==="jumpRun") && player.fallen<=0 && !player.finished && !player.air;
+}
+cv.addEventListener("pointerdown", function(e){
+  e.preventDefault(); audio();
+  if(!canControl()) return;
+  var r = cv.getBoundingClientRect();
+  var sx = e.clientX-r.left, sy = e.clientY-r.top;
+  var best=-1, bestD=1e9;
+  for(var i=0;i<2;i++){
+    if(player.feet[i].drag!==null) continue;
+    var p = footScreenPos(i);
+    var d = Math.hypot(p.x-sx, p.y-sy);
+    if(d<bestD){ bestD=d; best=i; }
+  }
+  /* 判定は広く：近くでなくても下半分タップなら近い方の足を掴む */
+  if(best>=0 && (bestD < Math.max(190, baseScale()*1.9) || sy > H*0.38)){
+    var f = player.feet[best];
+    f.drag = e.pointerId; f.anim = null;
+    pointers[e.pointerId] = { foot:best, startWX:f.x, lifted:!f.planted, lastT:performance.now() };
+    try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  }
+});
+cv.addEventListener("pointermove", function(e){
+  var rec = pointers[e.pointerId];
+  if(!rec) return;
+  e.preventDefault();
+  var r = cv.getBoundingClientRect();
+  var w = screenToWorld(e.clientX-r.left, e.clientY-r.top);
+  var f = player.feet[rec.foot];
+  if(f.planted && !rec.lifted){
+    if(w.x < f.x - 0.3){
+      /* 置いた足を後ろへ引く＝蹴り！ */
+      f.planted = false; rec.lifted = true;
+      player.vx = Math.min(8.5, player.vx + 0.85);
+      player.wobble += 0.06;
+      spawnDust(player, f.x, 0, 6);
+      sfx.kick();
+      if(Math.random()<0.3) say(pick(["蹴った！上半身がついてこない！","足だけ先に行く！","いい蹴り！首が置いていかれた！"]));
+      f.x = clamp(w.x, player.x-0.9, player.x+0.95);
+      f.y = clamp(Math.max(w.y,0.08), 0, 0.75);
+      return;
+    }
+    if(w.y > 0.16 || w.x > f.x + 0.14){
+      f.planted = false; rec.lifted = true;
+    } else {
+      return; /* まだ置いたまま */
+    }
+  }
+  f.x = clamp(w.x, player.x-0.9, player.x+0.95);
+  f.y = clamp(Math.max(w.y, 0.12), 0, 0.78);
+});
+function endPointer(e){
+  var rec = pointers[e.pointerId];
+  if(!rec) return;
+  delete pointers[e.pointerId];
+  var f = player.feet[rec.foot];
+  f.drag = null;
+  if(rec.lifted && canControl()) plantFoot(rec.foot);
+  else if(rec.lifted){ f.y = 0; f.planted = true; }
+}
+cv.addEventListener("pointerup", endPointer);
+cv.addEventListener("pointercancel", endPointer);
+cv.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+/* 足を地面に置く＝一歩。置いた位置と交互かどうかで推進力 */
+function plantFoot(i){
+  var f = player.feet[i], other = player.feet[1-i];
+  f.y = 0; f.planted = true;
+  var now = elapsed;
+  var stepLen = f.x - other.x;
+  var alternating = (player.lastFoot !== i);
+  var interval = now - player.lastStepAt;
+  spawnDust(player, f.x, 0, 3);
+  sfx.step();
+  if(f.x > player.x - 0.15 && stepLen > 0.05){
+    var impulse = clamp(0.5 + stepLen*0.95, 0.45, 1.6);
+    impulse *= alternating ? 1.18 : 0.68;
+    player.vx = Math.min(8.5, player.vx + impulse*0.92);
+  } else if(f.x > player.x - 0.15){
+    player.vx = Math.min(8.5, player.vx + 0.3);
+  }
+  /* バランス：長い一歩・同じ足連打・速すぎる連打でぐらつく */
+  if(stepLen > 1.0) player.wobble += 0.34;
+  else if(stepLen > 0.85) player.wobble += 0.16;
+  if(!alternating && player.lastFoot !== -1) player.wobble += 0.15;
+  if(interval < 0.17 && player.lastStepAt > 0) player.wobble += 0.13;
+  if(alternating && stepLen <= 0.9) player.wobble = Math.max(0, player.wobble - 0.09);
+  player.lastFoot = i; player.lastStepAt = now;
+  player.phase += 1.6;
+}
+
+/* ボタン／キーで一歩（補助操作） */
+function autoStep(i){
+  audio();
+  if(!canControl()) return;
+  var f = player.feet[i];
+  if(f.drag!==null || f.anim) return;
+  var targetX = Math.max(player.x + 0.42 + player.vx*0.24, player.feet[1-i].x + 0.58);
+  f.anim = { t:0, dur:0.19, fromX:f.x, toX:targetX };
+  f.planted = false;
+}
+document.getElementById("leftFoot").addEventListener("pointerdown", function(e){ e.preventDefault(); autoStep(0); });
+document.getElementById("rightFoot").addEventListener("pointerdown", function(e){ e.preventDefault(); autoStep(1); });
+window.addEventListener("keydown", function(e){
+  if(e.repeat) return;
+  var k = e.key.toLowerCase();
+  if(k==="a" || e.key==="ArrowLeft") autoStep(0);
+  else if(k==="d" || e.key==="ArrowRight") autoStep(1);
+  else if(k===" " || e.key==="ArrowUp"){ e.preventDefault(); tryJump(); }
+});
+
+/* ============ 転倒 ============ */
+var fallLines = ["上半身が置いていかれた！","首だけ先にゴールしそう！","ぐにゃっ！でもすぐ起きる！","腕が全部あきらめている！","関節が休暇中です！"];
+function fallDown(a){
+  if(a.fallen>0) return;
+  a.fallen = 1.15; a.wobble = 0;
+  a.feet.forEach(function(f){ f.planted=false; f.anim=null; });
+  spawnDust(a, a.x, 0, 12);
+  if(a.isPlayer){ sfx.fall(); shake = 6; say(pick(fallLines)); }
+}
+function spawnDust(a, wx, wy, n){
+  for(var i=0;i<n;i++){
+    a.dust.push({x:wx+rand(-0.1,0.1), y:wy+rand(0,0.08), vx:rand(-0.7,0.2), vy:rand(0.3,1.1), life:rand(0.3,0.7), t:0});
+  }
+}
+
+/* ============ 選手の更新 ============ */
+function updatePlayer(dt){
+  var a = player;
+  if(a.fallen > 0){
+    a.fallen -= dt;
+    a.vx *= Math.exp(-4*dt);
+    a.x += a.vx*dt;
+    a.y = lerp(a.y, 0.34, dt*8);
+    a.lean = lerp(a.lean, 1.25, dt*7);
+    if(a.fallen <= 0){
+      a.y = 0.92; a.lean = 0; a.vx = Math.max(a.vx, 0.4);
+      a.feet[0].x = a.x-0.28; a.feet[1].x = a.x+0.28;
+      a.feet.forEach(function(f){ f.y=0; f.planted=true; f.drag=null; });
+      pointers = {};
+      say(pick(["何事もなかったように再開！","起きた！上半身はまだ寝てる！","復活！足だけ元気！"]));
+    }
+    return;
+  }
+  if(a.air){
+    a.vy -= 9.8*dt;
+    a.y += a.vy*dt;
+    a.x += a.vx*dt;
+    a.spin += dt*2.2;
+    a.lean = Math.sin(a.spin)*0.85;
+    a.feet[0].x = lerp(a.feet[0].x, a.x+0.55, dt*5);
+    a.feet[1].x = lerp(a.feet[1].x, a.x-0.35, dt*5);
+    a.feet[0].y = Math.max(0, a.y-0.85); a.feet[1].y = Math.max(0, a.y-0.7);
+    if(a.y <= 0.5 && a.vy < 0) landJump();
+    return;
+  }
+  if(a.landed){
+    a.y = lerp(a.y, 0.42, dt*6);
+    a.lean = lerp(a.lean, 0.55, dt*5);
+    return;
+  }
+  /* 前進と減速 */
+  a.vx *= Math.exp(-0.38*dt);
+  if(a.vx < 0.001) a.vx = 0;
+  a.x += a.vx*dt;
+  /* 置いた足が後ろに残りすぎたら引きずる */
+  a.feet.forEach(function(f){
+    if(f.planted && f.x < a.x - 0.98){
+      f.planted = false;
+      a.wobble += 0.1;
+    }
+    if(!f.planted && f.drag===null && !f.anim){
+      f.x = lerp(f.x, a.x-0.45, dt*6);
+      f.y = lerp(f.y, 0.04, dt*8);
+    }
+    if(f.anim){
+      f.anim.t += dt;
+      var t = clamp(f.anim.t/f.anim.dur, 0, 1);
+      f.x = lerp(f.anim.fromX, f.anim.toX, t);
+      f.y = Math.sin(t*Math.PI)*0.34;
+      if(t>=1){ var idx = a.feet.indexOf(f); f.anim=null; plantFoot(idx); }
+    }
+  });
+  /* ぐらつきと転倒 */
+  a.wobble = Math.max(0, a.wobble - dt*0.32);
+  if(a.vx > 7.0) a.wobble += dt*0.22;
+  var supportAhead = Math.max(a.feet[0].x, a.feet[1].x) - a.x;
+  if(a.vx > 2.5 && supportAhead < -0.55) a.wobble += dt*0.5;
+  if(a.wobble > 1 && (phase==="race"||phase==="jumpRun")) fallDown(a);
+  /* 胴体の遅れ・揺れ */
+  var targetLean = clamp(a.vx*0.045, 0, 0.3) + Math.sin(elapsed*7)*a.wobble*0.35;
+  a.leanV += ((targetLean - a.lean)*38 - a.leanV*7)*dt;
+  a.lean += a.leanV*dt;
+  a.headLagV += ((-a.lean*1.6 - a.headLag)*26 - a.headLagV*4.5)*dt;
+  a.headLag += a.headLagV*dt;
+  var bob = Math.abs(Math.sin(a.phase))*0.035*clamp(a.vx/3,0,1);
+  a.y = lerp(a.y, 0.92 - bob, dt*10);
+  a.armSwing += dt*(2 + a.vx*1.7);
+}
+function updateAI(a, dt){
+  if(a.finished){
+    a.vx *= Math.exp(-1.2*dt); a.x += a.vx*dt;
+    gaitAI(a, dt); return;
+  }
+  if(a.fallen > 0){
+    a.fallen -= dt; a.vx *= Math.exp(-4*dt); a.x += a.vx*dt;
+    a.y = lerp(a.y, 0.34, dt*8); a.lean = lerp(a.lean, 1.25, dt*7);
+    if(a.fallen<=0){ a.y=0.92; a.lean=0; }
+    return;
+  }
+  if(raceTime < a.aiDelay){ gaitAI(a, dt*0.2); return; }
+  if(a.aiFallAt > 0 && a.x >= a.aiFallAt){ a.aiFallAt = -1; fallDown(a); say(a.name+"がぐにゃっと転倒！"); return; }
+  var target = a.aiSpeed * (1 + Math.sin(elapsed*0.9 + a.lane*2.1)*0.09);
+  a.vx = lerp(a.vx, target, dt*1.1);
+  a.x += a.vx*dt;
+  gaitAI(a, dt);
+  if(phase==="race" && a.x >= 50 && !a.finished){
+    a.finished = true; a.finishTime = raceTime;
+  }
+}
+function gaitAI(a, dt){
+  a.phase += dt*(2.2 + a.vx*1.55);
+  var amp = clamp(0.22 + a.vx*0.075, 0.22, 0.52);
+  for(var i=0;i<2;i++){
+    var ph = a.phase + i*Math.PI;
+    a.feet[i].x = a.x + Math.sin(ph)*amp;
+    a.feet[i].y = Math.max(0, Math.cos(ph))*0.3*clamp(a.vx/3,0.2,1);
+    a.feet[i].planted = a.feet[i].y < 0.03;
+  }
+  a.lean = clamp(a.vx*0.05,0,0.28) + Math.sin(a.phase*0.5)*0.09;
+  a.headLag = Math.sin(a.phase*0.5 - 1.2)*0.22;
+  a.y = 0.92 - Math.abs(Math.sin(a.phase))*0.04;
+  a.armSwing += dt*(2 + a.vx*1.7);
+}
+
+/* ============ 種目の流れ ============ */
+function startCountdown(nextPhase, lines, done){
+  var token = ++flowToken;
+  setPhase(nextPhase);
+  showOverlay(null);
+  var i = 0;
+  function step(){
+    if(token !== flowToken) return; /* やり直しで古くなったカウントダウンは止める */
+    if(i < lines.length){
+      countdownEl.style.display = "flex";
+      countdownEl.textContent = lines[i];
+      sfx.beep(i === lines.length-1);
+      i++;
+      setTimeout(step, i===lines.length ? 520 : 720);
+    } else {
+      countdownEl.style.display = "none";
+      done();
+    }
+  }
+  step();
+}
+function startRace(){
+  audio();
+  saidFlags = {};
+  eventNo = 1;
+  resetAthletes(0);
+  raceTime = 0; raceRank = 0; camZoom = 1; camX = camForPlayerX(0);
+  setEventHud("第1種目","50m走");
+  hudLab1.textContent = "タイム"; hudLab2.textContent = "順位";
+  jumpBtn.style.display = "none";
+  say("位置について…上半身は脱力のまま");
+  startCountdown("countdown", ["3","2","1","スタート！"], function(){
+    setPhase("race");
+    say("足を交互にドラッグして運ぼう！", 3.2);
+  });
+}
+function finishRace(){
+  player.finished = true;
+  raceResultTime = raceTime;
+  var ahead = rivals.filter(function(r){ return r.finished || r.x > 50; }).length;
+  raceRank = ahead + 1;
+  sfx.cheer();
+  say("ゴール！タイム " + raceResultTime.toFixed(2) + "秒・" + raceRank + "位！", 4);
+  setPhase("raceDone");
+  var token = flowToken;
+  setTimeout(function(){
+    if(token !== flowToken) return; /* やり直したら第2種目へ進まない */
+    eventNo = 2;
+    jumpAttemptsLeft = 1; jumpResult = null;
+    document.getElementById("jumpIntroText").textContent =
+      "50m走は " + raceResultTime.toFixed(2) + "秒で" + raceRank + "位！次は走り幅跳び。同じように足を運んで助走しよう。";
+    setEventHud("第2種目","走り幅跳び");
+    hudLab1.textContent = "助走速度"; hudLab2.textContent = "踏切板まで";
+    showOverlay("ovJumpIntro");
+    setPhase("jumpIntro");
+    setupJump();
+  }, 2100);
+}
+function setupJump(){
+  var keepColor = player;
+  camZoom = 1;
+  resetAthletes(-14);
+  player.x = -14; player.feet[0].x = -14.28; player.feet[1].x = -13.72;
+  rivals.forEach(function(r,i){ r.x = -16 - i*1.4; r.vx = 0; gaitAI(r,0); });
+  camX = camForPlayerX(player.x);
+  jumpBtn.style.display = "block";
+  jumpBtn.classList.remove("hot");
+}
+function startJumpRun(){
+  audio();
+  saidFlags = {};
+  setupJump();
+  say("位置について…足だけやる気です");
+  startCountdown("jumpCount", ["よーい","ドン！"], function(){
+    setPhase("jumpRun");
+    say("助走！足を交互に運んで加速！", 3);
+  });
+}
+function tryJump(){
+  if(phase !== "jumpRun" || player.fallen>0 || player.air) return;
+  audio();
+  var distToBoard = -player.x; /* 正なら板の手前 */
+  var timing = 0;
+  if(distToBoard > -0.2 && distToBoard < 1.4) timing = (1.4 - Math.abs(distToBoard-0.35)/1.05) * 0.75;
+  timing = clamp(timing, 0, 0.75);
+  player.air = true;
+  player.vy = 2.45 + player.vx*0.3 + timing;
+  player.vx = Math.max(player.vx*0.99, 1.1);
+  player.spin = 0;
+  player.feet.forEach(function(f){ f.planted=false; f.anim=null; f.drag=null; });
+  pointers = {};
+  setPhase("jumpAir");
+  jumpBtn.classList.remove("hot");
+  sfx.jump();
+  say(timing > 0.55 ? "完璧な踏切！体は回転中！" : (distToBoard > 2.5 ? "早い！でも跳んだ！" : "跳んだ！ぐにゃぐにゃ飛行！"));
+}
+function landJump(){
+  player.air = false; player.landed = true;
+  player.y = 0.5;
+  jumpDist = Math.max(0, player.x - 0.25);
+  jumpResult = jumpDist;
+  spawnDust(player, player.x, 0.05, 26);
+  shake = 5;
+  sfx.land(); sfx.cheer();
+  setPhase("jumpDone");
+  say("着地！ " + jumpDist.toFixed(2) + "m！", 4);
+  var token = flowToken;
+  setTimeout(function(){ if(token === flowToken) showResult(); }, 2200);
+}
+function foulJump(){
+  sfx.whistle();
+  shake = 4;
+  if(jumpAttemptsLeft > 0){
+    jumpAttemptsLeft--;
+    setPhase("foul");
+    say("ファウル！板を越えちゃった！", 4);
+    showOverlay("ovFoul");
+  } else {
+    jumpResult = 0; jumpDist = 0;
+    say("2回目のファウル…記録なし！", 4);
+    setPhase("jumpDone");
+    var token = flowToken;
+    setTimeout(function(){ if(token === flowToken) showResult(); }, 1800);
+  }
+}
+function showResult(){
+  showOverlay("ovResult");
+  setPhase("result");
+  jumpBtn.style.display = "none";
+  var jd = jumpResult || 0;
+  var racePts = [0,50,38,28,18][raceRank] || 18;
+  racePts += clamp((16 - raceResultTime)*1.5, 0, 12);
+  var jumpPts = Math.min(55, jd*7);
+  var total = racePts + jumpPts;
+  var medal, emoji, comment;
+  if(total >= 92){ medal="金メダル"; emoji="🥇"; comment="足だけで金！上半身は表彰台でも脱力しています。"; }
+  else if(total >= 72){ medal="銀メダル"; emoji="🥈"; comment="見事なぐにゃ走り！首が誇らしげに揺れています。"; }
+  else if(total >= 50){ medal="銅メダル"; emoji="🥉"; comment="表彰台ゲット！腕は最後まで仕事をしませんでした。"; }
+  else { medal="ぐにゃぐにゃ賞"; emoji="🌀"; comment="記録より記憶に残る走りでした。観客は大満足です。"; }
+  document.getElementById("medalEmoji").textContent = emoji;
+  document.getElementById("medalName").textContent = medal;
+  document.getElementById("medalComment").textContent = comment;
+  document.getElementById("resRace").textContent = raceResultTime.toFixed(2) + "秒 " + raceRank + "位";
+  document.getElementById("resJump").textContent = jd > 0 ? jd.toFixed(2) + "m" : "記録なし";
+  var text = "ぐにゃ足オリンピック " + emoji + medal + "！ 50m走 " + raceResultTime.toFixed(2) +
+    "秒（" + raceRank + "位）／走り幅跳び " + (jd>0 ? jd.toFixed(2)+"m" : "記録なし") +
+    "。上半身に力は入っていませんでした。 #ぐにゃ足オリンピック";
+  document.getElementById("shareText").textContent = text;
+  document.getElementById("copyBtn").textContent = "結果をコピー";
+  say(medal + "！おつかれさま！", 5);
+  sfx.cheer();
+}
+/* やり直す：今の種目だけ最初から。第2種目では第1種目の記録を保持し、ファウル救済もリセット */
+function restartEvent(){
+  audio();
+  pointers = {}; shake = 0;
+  if(eventNo === 1){
+    startRace();
+  } else {
+    jumpAttemptsLeft = 1; jumpResult = null; jumpDist = 0;
+    startJumpRun();
+  }
+}
+document.getElementById("restartBtn").addEventListener("click", restartEvent);
+document.getElementById("startBtn").addEventListener("click", startRace);
+document.getElementById("againBtn").addEventListener("click", startRace);
+document.getElementById("jumpStartBtn").addEventListener("click", startJumpRun);
+document.getElementById("foulRetryBtn").addEventListener("click", startJumpRun);
+jumpBtn.addEventListener("pointerdown", function(e){ e.preventDefault(); tryJump(); });
+document.getElementById("copyBtn").addEventListener("click", function(){
+  var text = document.getElementById("shareText").textContent;
+  var btn = this;
+  function done(){ btn.textContent = "コピーした！"; }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); try{ document.execCommand("copy"); }catch(e){}
+    document.body.removeChild(ta); done();
+  }
+});
+document.getElementById("xBtn").addEventListener("click", function(){
+  var text = document.getElementById("shareText").textContent;
+  window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text), "_blank", "noopener");
+});
+
+/* ============ 描画：スタジアム ============ */
+var crowd = [];
+(function(){
+  var cols = ["#ffd9b3","#f2b98a","#c98a5e","#8a5a3b","#ff8a7a","#7ac7ff","#ffe27a","#a8e6a1","#ffffff","#ffb3d9"];
+  for(var i=0;i<900;i++){
+    crowd.push({x:Math.random(), y:Math.random(), c:cols[i%cols.length], ph:Math.random()*6.28});
+  }
+})();
+function drawStadium(){
+  /* 空 */
+  var sky = ctx.createLinearGradient(0,0,0,H*0.36);
+  sky.addColorStop(0,"#4db2ff"); sky.addColorStop(1,"#bfe9ff");
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
+  /* 雲（パララックス） */
+  ctx.fillStyle = "rgba(255,255,255,.92)";
+  for(var i=0;i<5;i++){
+    var cx = ((i*263 - camX*14) % (W+260) + W+260) % (W+260) - 130;
+    var cy = 18 + (i%3)*18;
+    ctx.beginPath();
+    ctx.ellipse(cx,cy,44,15,0,0,6.29); ctx.ellipse(cx+30,cy+4,34,12,0,0,6.29); ctx.ellipse(cx-32,cy+5,30,11,0,0,6.29);
+    ctx.fill();
+  }
+  /* 観客席（選手を大きく見せるため占有は上部約2割に抑える） */
+  var standTop = H*0.15, standBot = H*0.34;
+  ctx.fillStyle = "#2a5d8f"; ctx.fillRect(0,standTop,W,standBot-standTop);
+  ctx.fillStyle = "#1d4470"; ctx.fillRect(0,standTop,W,10);
+  for(var r=0;r<4;r++){
+    ctx.fillStyle = r%2 ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.08)";
+    ctx.fillRect(0, standTop + (standBot-standTop)*r/4, W, (standBot-standTop)/4);
+  }
+  var bounce = (phase==="raceDone"||phase==="jumpDone"||phase==="result") ? 3.2 : 1.1;
+  for(var j=0;j<crowd.length;j++){
+    var p = crowd[j];
+    var px = ((p.x*(W+80) - camX*6) % (W+80) + W+80) % (W+80) - 40;
+    var py = standTop + 10 + p.y*(standBot-standTop-18) + Math.sin(elapsed*5+p.ph)*bounce;
+    ctx.fillStyle = p.c;
+    ctx.beginPath(); ctx.arc(px,py,2.8,0,6.29); ctx.fill();
+  }
+  /* 旗のガーランド */
+  var flagCols = ["#e63b2e","#ffb020","#22a35a","#1d7fd1","#ff6fb3"];
+  ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0,H*0.085);
+  ctx.quadraticCurveTo(W/2, H*0.14, W, H*0.085); ctx.stroke();
+  for(var k=0;k<16;k++){
+    var t = k/15, fx = t*W;
+    var fy = (1-t)*(1-t)*H*0.085 + 2*(1-t)*t*H*0.14 + t*t*H*0.085;
+    ctx.fillStyle = flagCols[k%5];
+    ctx.beginPath(); ctx.moveTo(fx-9,fy); ctx.lineTo(fx+9,fy); ctx.lineTo(fx,fy+15); ctx.closePath(); ctx.fill();
+  }
+  /* 電光掲示板（選手の頭より上に収める） */
+  var bw = Math.min(280, W*0.52), bh = 42, bx = W/2-bw/2, by = H*0.165;
+  ctx.fillStyle = "#0b2038";
+  roundRect(bx,by,bw,bh,10); ctx.fill();
+  ctx.strokeStyle = "#ffb020"; ctx.lineWidth = 3; roundRect(bx,by,bw,bh,10); ctx.stroke();
+  ctx.fillStyle = "#ffd24d";
+  ctx.font = "900 " + Math.round(clamp(W*0.034,14,22)) + "px 'Zen Maru Gothic',sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  var boardText = eventNo===1 ? "50m走" : "走り幅跳び";
+  if(phase==="race"||phase==="raceDone") boardText = "50m走  " + raceTime.toFixed(2);
+  if(phase==="jumpRun"||phase==="jumpAir") boardText = "走り幅跳び  " + player.vx.toFixed(1) + "m/s";
+  if(phase==="jumpDone"||phase==="result") boardText = jumpResult ? jumpResult.toFixed(2)+"m" : "走り幅跳び";
+  ctx.fillText(boardText, W/2, by+bh/2+1);
+  /* 照明塔 */
+  [W*0.06, W*0.94].forEach(function(lx){
+    ctx.strokeStyle = "#33506e"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(lx,standBot); ctx.lineTo(lx,H*0.05); ctx.stroke();
+    ctx.fillStyle = "#fff8d6";
+    for(var a=0;a<3;a++) for(var b=0;b<2;b++){
+      ctx.beginPath(); ctx.arc(lx-13+a*13, H*0.038+b*13, 5, 0, 6.29); ctx.fill();
+    }
+  });
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function drawTrack(){
+  var top = H*0.34;
+  var grad = ctx.createLinearGradient(0,top,0,H);
+  grad.addColorStop(0,"#d96b4a"); grad.addColorStop(1,"#b94a2e");
+  ctx.fillStyle = grad; ctx.fillRect(0,top,W,H-top);
+  /* 芝生の帯 */
+  ctx.fillStyle = "#3fae5a"; ctx.fillRect(0,top,W,7);
+  if(eventNo===1){
+    /* レーン */
+    for(var lane=0;lane<4;lane++){
+      var gy = laneGroundY(lane);
+      ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = lane===3?4:3;
+      ctx.beginPath(); ctx.moveTo(0,gy+6); ctx.lineTo(W,gy+6); ctx.stroke();
+      if(lane===3){
+        ctx.fillStyle = "rgba(255,210,77,.16)";
+        ctx.fillRect(0, gy-((H*0.78-H*0.56)/3)+8, W, (H*0.78-H*0.56)/3);
+      }
+    }
+    /* 距離表示 */
+    ctx.font = "900 15px 'Zen Maru Gothic',sans-serif"; ctx.textAlign="center";
+    for(var m=0;m<=50;m+=5){
+      var sx = worldToScreenX(m,3);
+      if(sx<-40||sx>W+40) continue;
+      ctx.strokeStyle="rgba(255,255,255,.55)"; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(sx,H*0.38); ctx.lineTo(sx,H*0.82); ctx.stroke();
+      ctx.fillStyle="rgba(255,255,255,.95)";
+      ctx.fillText(m+"m", sx, H*0.885);
+    }
+    drawGoalLine(0,"スタート");
+    drawGoalLine(50,"ゴール");
+  } else {
+    /* 走り幅跳び：助走路＋踏切板＋砂場 */
+    var gy3 = laneGroundY(3);
+    var boardX = worldToScreenX(0,3);
+    /* 砂場 */
+    var pitX = worldToScreenX(0.8,3), pitEnd = worldToScreenX(11,3);
+    ctx.fillStyle = "#f2d492";
+    ctx.fillRect(pitX, H*0.58, pitEnd-pitX, H*0.3);
+    ctx.strokeStyle = "rgba(180,140,70,.5)"; ctx.lineWidth=2;
+    for(var s2=0;s2<7;s2++){
+      ctx.beginPath();
+      ctx.moveTo(pitX, H*0.62+s2*H*0.04);
+      ctx.lineTo(pitEnd, H*0.62+s2*H*0.04);
+      ctx.stroke();
+    }
+    ctx.font = "900 15px 'Zen Maru Gothic',sans-serif"; ctx.textAlign="center";
+    for(var m2=1;m2<=10;m2++){
+      var sx2 = worldToScreenX(m2,3);
+      if(sx2<-30||sx2>W+30) continue;
+      ctx.strokeStyle="rgba(160,110,40,.65)"; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(sx2,H*0.58); ctx.lineTo(sx2,H*0.88); ctx.stroke();
+      ctx.fillStyle="#8a5f1c";
+      ctx.fillText(m2+"m", sx2, H*0.555);
+    }
+    /* 助走路ライン */
+    ctx.strokeStyle="rgba(255,255,255,.9)"; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(0,gy3+6); ctx.lineTo(Math.min(boardX+30,W),gy3+6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,H*0.58); ctx.lineTo(Math.min(boardX+30,W),H*0.58); ctx.stroke();
+    /* 踏切板 */
+    var bs = effScale()*laneScale(3);
+    var nearBoard = phase==="jumpRun" && player.x > -2.2 && player.x < 0.3;
+    ctx.fillStyle = nearBoard && Math.floor(elapsed*6)%2===0 ? "#ffd24d" : "#ffffff";
+    ctx.fillRect(boardX-0.22*bs, H*0.58, 0.22*bs, H*0.3);
+    ctx.fillStyle = "#e63b2e";
+    ctx.fillRect(boardX-3, H*0.58, 5, H*0.3);
+    ctx.font="900 16px 'Zen Maru Gothic',sans-serif"; ctx.fillStyle="#fff";
+    ctx.fillText("踏切板", boardX-0.11*bs, H*0.555);
+    /* 着地跡と計測線 */
+    if((phase==="jumpDone"||phase==="result") && jumpResult>0){
+      var lx = worldToScreenX(jumpResult+0.25,3);
+      ctx.strokeStyle="#e63b2e"; ctx.lineWidth=3; ctx.setLineDash([7,6]);
+      ctx.beginPath(); ctx.moveTo(boardX,gy3-8); ctx.lineTo(lx,gy3-8); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle="#e63b2e"; ctx.font="900 22px 'Zen Maru Gothic',sans-serif";
+      ctx.fillText(jumpResult.toFixed(2)+"m", (boardX+lx)/2, gy3-24);
+    }
+  }
+}
+function drawGoalLine(wx,label){
+  var sx = worldToScreenX(wx,3);
+  if(sx<-80||sx>W+80) return;
+  /* チェッカーライン */
+  var sq = 11;
+  for(var y=H*0.4, r=0; y<H*0.82; y+=sq, r++){
+    for(var c=0;c<2;c++){
+      ctx.fillStyle = (r+c)%2 ? "#222" : "#fff";
+      ctx.fillRect(sx+c*sq-sq, y, sq, sq);
+    }
+  }
+  /* ポールと旗 */
+  ctx.strokeStyle="#33506e"; ctx.lineWidth=5;
+  ctx.beginPath(); ctx.moveTo(sx,H*0.4); ctx.lineTo(sx,H*0.27); ctx.stroke();
+  ctx.fillStyle = label==="ゴール" ? "#e63b2e" : "#22a35a";
+  ctx.beginPath(); ctx.moveTo(sx,H*0.27); ctx.lineTo(sx+46,H*0.3); ctx.lineTo(sx,H*0.33); ctx.closePath(); ctx.fill();
+  ctx.font="900 16px 'Zen Maru Gothic',sans-serif"; ctx.textAlign="center";
+  ctx.fillStyle="#fff";
+  ctx.strokeStyle="rgba(90,30,15,.75)"; ctx.lineWidth=4;
+  ctx.strokeText(label, sx, H*0.885);
+  ctx.fillText(label, sx, H*0.885);
+}
+
+/* ============ 描画：選手（ぐにゃぐにゃ関節） ============ */
+function limb(x1,y1,x2,y2,w,color){
+  ctx.strokeStyle=color; ctx.lineWidth=w; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+}
+/* 顔：完全な横顔（プロフィール）。操作選手だけ片目・片眉・耳ひとつで表情が変わり、
+   ライバルは顔パーツなしののっぺらぼう（髪型とユニフォームの色で区別） */
+function drawHead(a, headX, headY, r, headAng){
+  var mood;
+  if(a.fallen > 0) mood = "pain";
+  else if(a.air) mood = "air";
+  else if(a.landed || a.finished || (a.isPlayer && (phase==="raceDone"||phase==="jumpDone"||phase==="result"))) mood = "happy";
+  else if(a.wobble > 0.55) mood = "panic";
+  else if(a.vx > 2.2) mood = "effort";
+  else if(phase==="countdown" || phase==="jumpCount") mood = "ready";
+  else mood = "calm";
+  var irisCol = ["#3a2415","#1c1c22","#4a2c14","#2e1c10"][a.lane];
+  ctx.save();
+  ctx.translate(headX, headY);
+  ctx.rotate(clamp(headAng*0.55, -0.45, 0.75));
+  function P(x,y){ return [x*r, y*r]; }
+  /* プレイヤーのハチマキの結び目から伸びるリボン（頭の後ろ） */
+  if(a.isPlayer){
+    ctx.strokeStyle = "#e63b2e"; ctx.lineCap = "round";
+    for(var tb=0; tb<2; tb++){
+      var wave = Math.sin(elapsed*9 + tb*2.1)*0.16;
+      ctx.lineWidth = 0.15*r;
+      ctx.beginPath();
+      ctx.moveTo(-0.88*r, (-0.16+tb*0.14)*r);
+      ctx.quadraticCurveTo(-1.35*r, (-0.18+tb*0.3+wave)*r, -1.78*r, (0.02+tb*0.34+wave*1.6)*r);
+      ctx.stroke();
+    }
+  }
+  /* 長髪（みどり選手）の後ろ髪 */
+  if(a.lane === 1){
+    ctx.fillStyle = a.hair;
+    ctx.beginPath();
+    ctx.moveTo(-0.55*r,-0.75*r);
+    ctx.quadraticCurveTo(-1.02*r,-0.3*r,-0.95*r,0.45*r);
+    ctx.quadraticCurveTo(-0.9*r,0.95*r,-0.62*r,0.92*r);
+    ctx.quadraticCurveTo(-0.72*r,0.3*r,-0.62*r,-0.2*r);
+    ctx.closePath(); ctx.fill();
+  }
+  /* 顔の輪郭：完全な横顔。額→眉のくぼみ→鼻の出っ張り→唇→顎→顎のライン→後頭部 */
+  ctx.beginPath();
+  ctx.moveTo(-0.58*r,-0.82*r);
+  ctx.bezierCurveTo(-0.28*r,-1.1*r, 0.3*r,-1.08*r, 0.58*r,-0.82*r); /* 頭頂〜額 */
+  ctx.bezierCurveTo(0.72*r,-0.64*r, 0.72*r,-0.44*r, 0.66*r,-0.3*r); /* 額 */
+  ctx.quadraticCurveTo(0.6*r,-0.18*r, 0.66*r,-0.06*r);               /* 眉下のくぼみ〜鼻筋 */
+  ctx.quadraticCurveTo(0.88*r,0.08*r, 1.02*r,0.16*r);                /* 鼻先 */
+  ctx.quadraticCurveTo(1.06*r,0.26*r, 0.9*r,0.32*r);
+  ctx.quadraticCurveTo(0.74*r,0.36*r, 0.72*r,0.44*r);                /* 鼻の下 */
+  ctx.quadraticCurveTo(0.8*r,0.52*r, 0.72*r,0.58*r);                 /* 上唇 */
+  ctx.quadraticCurveTo(0.64*r,0.62*r, 0.7*r,0.68*r);                 /* 口のくぼみ */
+  ctx.quadraticCurveTo(0.78*r,0.74*r, 0.68*r,0.82*r);                /* 下唇 */
+  ctx.quadraticCurveTo(0.74*r,0.94*r, 0.56*r,1.0*r);                 /* 顎 */
+  ctx.bezierCurveTo(0.28*r,1.08*r, -0.18*r,1.02*r, -0.42*r,0.82*r);  /* 顎のライン */
+  ctx.bezierCurveTo(-0.88*r,0.55*r, -1.0*r,0.05*r, -0.92*r,-0.38*r); /* 後頭部 */
+  ctx.quadraticCurveTo(-0.84*r,-0.68*r, -0.58*r,-0.82*r);
+  ctx.closePath();
+  ctx.fillStyle = a.skin; ctx.fill();
+  ctx.strokeStyle = "rgba(110,65,35,.5)"; ctx.lineWidth = Math.max(1.2,0.04*r); ctx.stroke();
+  /* 額のハイライトと顎の陰影 */
+  ctx.fillStyle = "rgba(255,255,255,.2)";
+  ctx.beginPath(); ctx.ellipse(0.3*r,-0.62*r,0.34*r,0.2*r,-0.4,0,6.29); ctx.fill();
+  ctx.strokeStyle = shade(a.skin,-42); ctx.globalAlpha *= 0.55;
+  ctx.lineWidth = 0.07*r; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(0.02*r,0.12*r,0.84*r,Math.PI*0.18,Math.PI*0.52); ctx.stroke();
+  ctx.globalAlpha /= 0.55;
+  if(a.isPlayer){
+    /* 頬の赤み（横顔の頬） */
+    ctx.fillStyle = "rgba(255,118,102," + (mood==="happy" ? 0.45 : 0.27) + ")";
+    ctx.beginPath(); ctx.ellipse(0.14*r,0.34*r,0.26*r,0.16*r,-0.3,0,6.29); ctx.fill();
+    /* 耳は頭の後ろ寄りにひとつだけ */
+    ctx.fillStyle = shade(a.skin,-13);
+    ctx.beginPath(); ctx.ellipse(-0.42*r,0.06*r,0.15*r,0.24*r,-0.12,0,6.29); ctx.fill();
+    ctx.strokeStyle = "rgba(120,70,40,.5)"; ctx.lineWidth = Math.max(1.1,0.035*r); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-0.41*r,0.06*r,0.08*r,-1.2,1.5); ctx.stroke();
+  }
+  /* 髪 */
+  ctx.fillStyle = a.hair;
+  ctx.beginPath();
+  ctx.moveTo(0.66*r,-0.62*r);
+  ctx.bezierCurveTo(0.5*r,-1.1*r, -0.38*r,-1.2*r, -0.8*r,-0.74*r);
+  ctx.bezierCurveTo(-1.0*r,-0.46*r, -0.96*r,0.02*r, -0.84*r,0.4*r);
+  ctx.quadraticCurveTo(-0.74*r,0.08*r, -0.72*r,-0.24*r);
+  ctx.quadraticCurveTo(-0.6*r,-0.52*r, -0.42*r,-0.52*r);
+  ctx.lineTo(-0.28*r,-0.72*r); ctx.lineTo(-0.08*r,-0.56*r);
+  ctx.lineTo(0.12*r,-0.78*r); ctx.lineTo(0.32*r,-0.6*r);
+  ctx.lineTo(0.48*r,-0.8*r);
+  ctx.quadraticCurveTo(0.6*r,-0.72*r, 0.66*r,-0.62*r);
+  ctx.closePath(); ctx.fill();
+  if(a.isPlayer){
+    /* ツンツン髪 */
+    var spikes = [[0.55,-0.92,0.86,-1.3,0.28,-1.02],[0.15,-1.05,0.3,-1.48,-0.12,-1.1],
+                  [-0.3,-1.02,-0.28,-1.44,-0.58,-0.98],[-0.68,-0.82,-0.92,-1.16,-0.9,-0.62]];
+    spikes.forEach(function(sp){
+      ctx.beginPath();
+      ctx.moveTo(sp[0]*r,sp[1]*r); ctx.lineTo(sp[2]*r,sp[3]*r); ctx.lineTo(sp[4]*r,sp[5]*r);
+      ctx.closePath(); ctx.fill();
+    });
+  } else if(a.lane === 2){
+    /* くるくる髪 */
+    [[0.6,-0.72], [0.28,-0.95], [-0.08,-1.02], [-0.45,-0.95], [-0.74,-0.7], [-0.85,-0.32]].forEach(function(c){
+      ctx.beginPath(); ctx.arc(c[0]*r,c[1]*r,0.27*r,0,6.29); ctx.fill();
+    });
+  } else if(a.lane === 0){
+    /* もみあげ */
+    ctx.fillRect(-0.62*r,-0.28*r,0.15*r,0.42*r);
+  }
+  /* 髪のツヤ */
+  ctx.strokeStyle = shade(a.hair,52); ctx.globalAlpha *= 0.65;
+  ctx.lineWidth = 0.07*r;
+  ctx.beginPath(); ctx.arc(-0.08*r,-0.28*r,0.72*r,Math.PI*1.18,Math.PI*1.62); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-0.02*r,-0.3*r,0.55*r,Math.PI*1.25,Math.PI*1.55); ctx.stroke();
+  ctx.globalAlpha /= 0.65;
+  /* ハチマキ */
+  if(a.isPlayer){
+    ctx.fillStyle = "#e63b2e";
+    ctx.beginPath();
+    ctx.moveTo(-0.92*r,-0.42*r); ctx.lineTo(0.72*r,-0.82*r);
+    ctx.lineTo(0.76*r,-0.54*r); ctx.lineTo(-0.86*r,-0.14*r);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 0.06*r;
+    ctx.beginPath(); ctx.moveTo(-0.89*r,-0.28*r); ctx.lineTo(0.74*r,-0.68*r); ctx.stroke();
+    ctx.fillStyle = "#c22a1e";
+    ctx.beginPath(); ctx.arc(-0.88*r,-0.16*r,0.13*r,0,6.29); ctx.fill();
+  }
+  /* ここから顔パーツは操作選手だけ（ライバルはのっぺらぼう） */
+  if(a.isPlayer){
+  /* 眉はひとつだけ（横顔） */
+  ctx.strokeStyle = shade(a.hair,-6); ctx.lineWidth = 0.095*r; ctx.lineCap = "round";
+  var browY = (mood==="panic"||mood==="air") ? -0.44 : -0.36;
+  var browInnerY = browY + (mood==="effort"||mood==="ready" ? 0.1 : mood==="pain" ? -0.08 : 0);
+  var browOuterY = browY + (mood==="effort"||mood==="ready" ? -0.06 : mood==="pain" ? 0.1 : 0);
+  ctx.beginPath();
+  ctx.moveTo(0.08*r, browOuterY*r);
+  ctx.quadraticCurveTo(0.36*r, (Math.min(browInnerY,browOuterY)-0.07)*r, 0.62*r, browInnerY*r);
+  ctx.stroke();
+  /* 目はひとつだけ：白目・虹彩・瞳・ハイライト・まぶた */
+  var eyes = [{x:0.36,y:-0.02,rx:0.18,ry:0.24}];
+  eyes.forEach(function(e,ei){
+    if(mood === "pain"){
+      ctx.strokeStyle = "#3a2a20"; ctx.lineWidth = 0.085*r;
+      var d = e.rx*0.95;
+      ctx.beginPath();
+      ctx.moveTo((e.x-d)*r,(e.y-d)*r); ctx.lineTo((e.x+d)*r,(e.y+d)*r);
+      ctx.moveTo((e.x+d)*r,(e.y-d)*r); ctx.lineTo((e.x-d)*r,(e.y+d)*r);
+      ctx.stroke();
+      return;
+    }
+    if(mood === "happy"){
+      ctx.strokeStyle = "#3a2a20"; ctx.lineWidth = 0.085*r;
+      ctx.beginPath(); ctx.arc(e.x*r,(e.y+0.06)*r,e.rx*1.05*r,Math.PI*1.08,Math.PI*1.92); ctx.stroke();
+      return;
+    }
+    var ry = e.ry * ((mood==="panic"||mood==="air") ? 1.18 : mood==="effort" ? 0.88 : 1);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.ellipse(e.x*r,e.y*r,e.rx*r,ry*r,0,0,6.29); ctx.fill();
+    var lookX = 0.07, lookY = mood==="air" ? 0.05 : mood==="panic" ? -0.04 : 0.01;
+    var irisR = e.rx*0.55;
+    ctx.fillStyle = irisCol;
+    ctx.beginPath(); ctx.arc((e.x+lookX)*r,(e.y+lookY)*r,irisR*r,0,6.29); ctx.fill();
+    ctx.fillStyle = "#14100c";
+    ctx.beginPath(); ctx.arc((e.x+lookX)*r,(e.y+lookY)*r,irisR*0.52*r,0,6.29); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc((e.x+lookX-irisR*0.32)*r,(e.y+lookY-irisR*0.36)*r,irisR*0.3*r,0,6.29); ctx.fill();
+    /* 上まぶた＋まつげ */
+    ctx.strokeStyle = "#3a2a20"; ctx.lineWidth = 0.06*r;
+    ctx.beginPath(); ctx.ellipse(e.x*r,e.y*r,e.rx*r,ry*r,0,Math.PI*1.02,Math.PI*1.98); ctx.stroke();
+    if(ei === 0){
+      ctx.lineWidth = 0.045*r;
+      ctx.beginPath();
+      ctx.moveTo((e.x+e.rx*0.82)*r,(e.y-ry*0.62)*r); ctx.lineTo((e.x+e.rx*1.18)*r,(e.y-ry*0.88)*r);
+      ctx.moveTo((e.x+e.rx*0.45)*r,(e.y-ry*0.92)*r); ctx.lineTo((e.x+e.rx*0.62)*r,(e.y-ry*1.22)*r);
+      ctx.stroke();
+    }
+    /* 下まぶたの薄い線 */
+    ctx.strokeStyle = "rgba(120,75,45,.45)"; ctx.lineWidth = Math.max(1,0.032*r);
+    ctx.beginPath(); ctx.ellipse(e.x*r,(e.y+0.02)*r,e.rx*0.92*r,ry*r,0,Math.PI*0.15,Math.PI*0.75); ctx.stroke();
+  });
+  /* 鼻の穴（輪郭の鼻の出っ張りの中） */
+  ctx.fillStyle = "rgba(110,60,35,.75)";
+  ctx.beginPath(); ctx.ellipse(0.84*r,0.24*r,0.05*r,0.034*r,0.4,0,6.29); ctx.fill();
+  /* 口：横顔なので顔の前寄り（唇の内側）に小さく */
+  var mx = 0.52*r, my = 0.6*r;
+  if(mood === "effort"){
+    /* 食いしばった歯（横から見た歯並び） */
+    ctx.save(); ctx.translate(mx,my); ctx.rotate(-0.05);
+    ctx.fillStyle = "#ffffff";
+    roundRect(-0.2*r,-0.13*r,0.4*r,0.26*r,0.1*r); ctx.fill();
+    ctx.strokeStyle = "#7a3b2a"; ctx.lineWidth = 0.05*r; ctx.stroke();
+    ctx.strokeStyle = "rgba(90,90,90,.55)"; ctx.lineWidth = Math.max(1,0.03*r);
+    ctx.beginPath(); ctx.moveTo(-0.19*r,0); ctx.lineTo(0.19*r,0); ctx.stroke();
+    [-0.07,0.06].forEach(function(tx){
+      ctx.beginPath(); ctx.moveTo(tx*r,-0.12*r); ctx.lineTo(tx*r,0.12*r); ctx.stroke();
+    });
+    ctx.restore();
+  } else if(mood === "air" || mood === "panic"){
+    /* 驚きの開いた口 */
+    ctx.fillStyle = "#7a2a22";
+    ctx.beginPath(); ctx.ellipse(mx+0.04*r,my+0.04*r,0.14*r,0.22*r,0,0,6.29); ctx.fill();
+    ctx.fillStyle = "#ff8f9e";
+    ctx.beginPath(); ctx.ellipse(mx+0.04*r,my+0.17*r,0.1*r,0.09*r,0,0,6.29); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.ellipse(mx+0.04*r,my-0.13*r,0.11*r,0.06*r,0,0,Math.PI); ctx.fill();
+  } else if(mood === "happy"){
+    /* 横顔の笑顔：口角から前へ開く */
+    ctx.fillStyle = "#7a2a22";
+    ctx.beginPath();
+    ctx.moveTo(mx-0.24*r,my-0.1*r);
+    ctx.quadraticCurveTo(mx+0.02*r,my+0.34*r,mx+0.22*r,my-0.04*r);
+    ctx.quadraticCurveTo(mx,my+0.04*r,mx-0.24*r,my-0.1*r);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ff8f9e";
+    ctx.beginPath(); ctx.ellipse(mx,my+0.13*r,0.13*r,0.08*r,0,0,6.29); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(mx-0.2*r,my-0.1*r,0.38*r,0.08*r);
+  } else if(mood === "pain"){
+    /* へにゃっとした口＋前へ出た舌 */
+    ctx.strokeStyle = "#7a3b2a"; ctx.lineWidth = 0.055*r;
+    ctx.beginPath();
+    ctx.moveTo(mx-0.22*r,my);
+    ctx.quadraticCurveTo(mx-0.1*r,my-0.12*r,mx,my);
+    ctx.quadraticCurveTo(mx+0.1*r,my+0.12*r,mx+0.2*r,my-0.02*r);
+    ctx.stroke();
+    ctx.fillStyle = "#ff8f9e";
+    ctx.beginPath(); ctx.ellipse(mx+0.24*r,my+0.14*r,0.1*r,0.15*r,0.5,0,6.29); ctx.fill();
+    ctx.strokeStyle = "rgba(180,70,90,.7)"; ctx.lineWidth = Math.max(1,0.03*r);
+    ctx.beginPath(); ctx.moveTo(mx+0.18*r,my+0.03*r); ctx.lineTo(mx+0.3*r,my+0.25*r); ctx.stroke();
+  } else {
+    /* 微笑み／構えの口元 */
+    ctx.strokeStyle = "#8a4a34"; ctx.lineWidth = 0.06*r;
+    ctx.beginPath();
+    if(mood === "ready"){
+      ctx.moveTo(mx-0.14*r,my+0.02*r); ctx.lineTo(mx+0.18*r,my-0.02*r);
+    } else {
+      ctx.arc(mx-0.04*r,my-0.1*r,0.2*r,Math.PI*0.12,Math.PI*0.68);
+    }
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,150,140,.5)";
+    ctx.beginPath(); ctx.ellipse(mx+0.02*r,my+0.12*r,0.11*r,0.045*r,0,0,6.29); ctx.fill();
+  }
+  /* 汗 */
+  if(mood==="effort" || mood==="panic" || mood==="pain" || mood==="air"){
+    for(var sw=0; sw<3; sw++){
+      var ph = (elapsed*1.5 + sw/3 + a.lane*0.21) % 1;
+      var sx = (0.62 - ph*1.65)*r;
+      var sy = (-0.78 - Math.sin(ph*Math.PI)*0.38 + sw*0.2)*r;
+      var sr = (0.09 - ph*0.03)*r;
+      ctx.globalAlpha *= (1-ph)*0.95;
+      ctx.fillStyle = "#cdeffb"; ctx.strokeStyle = "#6fc3ee"; ctx.lineWidth = Math.max(1,0.025*r);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy-sr*1.7);
+      ctx.quadraticCurveTo(sx+sr*1.15, sy+sr*0.2, sx, sy+sr);
+      ctx.quadraticCurveTo(sx-sr*1.15, sy+sr*0.2, sx, sy-sr*1.7);
+      ctx.fill(); ctx.stroke();
+      ctx.globalAlpha /= ((1-ph)*0.95);
+    }
+  }
+  } /* 顔パーツは操作選手だけ */
+  ctx.restore();
+  /* 転倒時は星が回る */
+  if(mood === "pain"){
+    ctx.fillStyle = "#ffb020";
+    ctx.font = "900 " + Math.round(r*0.85) + "px sans-serif"; ctx.textAlign = "center";
+    for(var st=0; st<3; st++){
+      var sa = elapsed*4 + st*2.09;
+      ctx.fillText("★", headX+Math.cos(sa)*r*1.45, headY-r*1.3+Math.sin(sa)*r*0.35);
+    }
+  }
+}
+function drawAthlete(a){
+  var s = effScale()*laneScale(a.lane);
+  var gy = laneGroundY(a.lane);
+  var hipX = worldToScreenX(a.x, a.lane);
+  var hipY = gy - a.y*s;
+  if(hipX < -260 || hipX > W+260) return;
+  /* 影 */
+  var shScale = clamp(1.15 - (a.y-0.9)*0.35, 0.4, 1.15);
+  ctx.fillStyle = "rgba(60,20,10,.3)";
+  ctx.beginPath(); ctx.ellipse(hipX, gy+7, 0.42*s*shScale, 0.07*s, 0, 0, 6.29); ctx.fill();
+  /* 土ぼこり */
+  a.dust.forEach(function(d){
+    var dx = worldToScreenX(d.x,a.lane), dy = gy - d.y*s;
+    ctx.fillStyle = "rgba(255,230,200," + (0.55*(1-d.t/d.life)) + ")";
+    ctx.beginPath(); ctx.arc(dx,dy,4+d.t*16,0,6.29); ctx.fill();
+  });
+  var lean = a.lean;
+  var floppy = Math.sin(elapsed*6 + a.lane*1.7)*0.05 + a.wobble*0.1;
+  /* 背骨：腰→腹→胸→首（遅れて曲がる） */
+  var spine = [{x:hipX,y:hipY}];
+  var segLen = [0.2,0.2,0.18];
+  var ang = lean;
+  for(var i=0;i<3;i++){
+    ang += (i===0? floppy*0.4 : (a.headLag*0.35 + floppy)) * (i*0.7);
+    var prev = spine[spine.length-1];
+    spine.push({x:prev.x + Math.sin(ang)*segLen[i]*s, y:prev.y - Math.cos(ang)*segLen[i]*s});
+  }
+  var neck = spine[3], chest = spine[2];
+  /* 頭：首からさらに遅れてぶらぶら */
+  var headAng = ang + a.headLag*0.9 + Math.sin(elapsed*5.2+a.lane)*0.12;
+  var headX = neck.x + Math.sin(headAng)*0.17*s;
+  var headY = neck.y - Math.cos(headAng)*0.17*s;
+  var headR = 0.15*s;
+  /* 腕（後ろ側を先に） */
+  drawArm(a, chest, s, 1, true);
+  /* 脚（後ろ側＝左足を少し暗く） */
+  drawLeg(a, hipX, hipY, s, gy, 0, true);
+  /* 胴体ジャージ */
+  ctx.lineCap="round";
+  for(var j=0;j<3;j++){
+    limb(spine[j].x,spine[j].y,spine[j+1].x,spine[j+1].y, 0.21*s, a.color);
+  }
+  /* ゼッケン */
+  ctx.save();
+  ctx.translate(chest.x, chest.y); ctx.rotate(lean*0.8);
+  ctx.fillStyle="#fff"; roundRect(-0.1*s,-0.09*s,0.2*s,0.18*s,4); ctx.fill();
+  ctx.fillStyle="#17324f"; ctx.font="900 "+Math.round(0.13*s)+"px 'Zen Maru Gothic',sans-serif";
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(String(a.lane+1),0,1);
+  ctx.restore();
+  /* 脚（前側＝右足） */
+  drawLeg(a, hipX, hipY, s, gy, 1, false);
+  /* 腕（前側） */
+  drawArm(a, chest, s, 0, false);
+  /* 首と頭（描き込んだ顔） */
+  limb(neck.x, neck.y, headX, headY+headR*0.5, 0.13*s, shade(a.skin,-18));
+  drawHead(a, headX, headY, headR, headAng);
+  /* プレイヤーの足ハイライト（掴める合図） */
+  if(a.isPlayer && canControl()){
+    for(var f2=0;f2<2;f2++){
+      var fp = footScreenPos(f2);
+      var dragging = a.feet[f2].drag!==null;
+      var pulse = 1 + Math.sin(elapsed*6+f2*3)*0.1;
+      var ringR = (dragging ? 0.44 : 0.37) * s * pulse;
+      /* 足の周りに大きな半透明ディスク＋太いリングで「掴める場所」を明示 */
+      ctx.fillStyle = dragging ? "rgba(255,176,32,.28)" : (f2===0 ? "rgba(29,127,209,.22)" : "rgba(230,59,46,.22)");
+      ctx.beginPath(); ctx.arc(fp.x, fp.y-4, ringR, 0, 6.29); ctx.fill();
+      ctx.strokeStyle = dragging ? "#ffb020" : (f2===0 ? "#1d7fd1" : "#e63b2e");
+      ctx.lineWidth = dragging ? 6 : 5;
+      ctx.setLineDash(dragging?[]:[9,7]);
+      ctx.beginPath(); ctx.arc(fp.x, fp.y-4, ringR, 0, 6.29); ctx.stroke();
+      ctx.setLineDash([]);
+      if(!dragging && a.vx < 0.6 && phase!=="title"){
+        ctx.font="900 16px 'Zen Maru Gothic',sans-serif"; ctx.textAlign="center";
+        ctx.strokeStyle="rgba(255,255,255,.92)"; ctx.lineWidth=5;
+        ctx.strokeText(f2===0?"左足":"右足", fp.x, fp.y-4-ringR-10);
+        ctx.fillStyle = f2===0 ? "#0f4d84" : "#a51f14";
+        ctx.fillText(f2===0?"左足":"右足", fp.x, fp.y-4-ringR-10);
+      }
+    }
+  }
+  /* 名前 */
+  if(!a.isPlayer && eventNo===1){
+    ctx.font="900 12px 'Zen Maru Gothic',sans-serif"; ctx.textAlign="center";
+    ctx.fillStyle="rgba(255,255,255,.92)";
+    ctx.fillText(a.name, hipX, gy+24);
+  }
+}
+function drawLeg(a, hipX, hipY, s, gy, idx, back){
+  var f = a.feet[idx];
+  var footX = worldToScreenX(f.x, a.lane);
+  var footY = gy - f.y*s;
+  var thigh = 0.46*s, shin = 0.46*s;
+  var dx = footX-hipX, dy = footY-hipY;
+  var dist = clamp(Math.hypot(dx,dy), 1, thigh+shin-1);
+  var angToFoot = Math.atan2(dy,dx);
+  var cosA = clamp((thigh*thigh + dist*dist - shin*shin)/(2*thigh*dist), -1, 1);
+  var kneeAng = angToFoot - Math.acos(cosA); /* 膝は前へ */
+  var kneeX = hipX + Math.cos(kneeAng)*thigh;
+  var kneeY = hipY + Math.sin(kneeAng)*thigh;
+  var skin = back ? shade(a.skin,-22) : a.skin;
+  /* 太もも上部は短パン */
+  var shortX = lerp(hipX,kneeX,0.45), shortY = lerp(hipY,kneeY,0.45);
+  limb(hipX,hipY,shortX,shortY,0.17*s, back?shade(a.dark,0):a.dark);
+  limb(shortX,shortY,kneeX,kneeY,0.125*s,skin);
+  limb(kneeX,kneeY,footX,footY,0.105*s,skin);
+  /* シューズ */
+  ctx.fillStyle = idx===0 ? "#1d7fd1" : "#e63b2e";
+  if(!a.isPlayer) ctx.fillStyle = a.color;
+  ctx.save(); ctx.translate(footX,footY);
+  ctx.rotate(clamp((f.y>0.05? -0.35:0) + a.lean*0.3,-0.6,0.6));
+  roundRect(-0.07*s,-0.055*s,0.24*s,0.1*s,0.045*s); ctx.fill();
+  ctx.fillStyle="#fff"; ctx.fillRect(-0.07*s,0.02*s,0.24*s,0.035*s);
+  ctx.restore();
+}
+function drawArm(a, chest, s, idx, back){
+  /* 力なくぶらぶら：振り子の遅れ＋ぐにゃ曲がり */
+  var swing = Math.sin(a.armSwing + idx*Math.PI) * clamp(0.35+a.vx*0.1,0.35,0.95);
+  var floppyArm = Math.sin(elapsed*7.3 + idx*2.4 + a.lane)*0.22;
+  var upperAng = Math.PI/2 + swing*0.75 + a.lean*0.5 + floppyArm; /* 下向き基準 */
+  if(a.air) upperAng = -Math.PI/2 + Math.sin(a.spin*1.6+idx*3)*1.1;
+  if(a.fallen>0) upperAng = Math.PI/2 + (idx? 1.2 : -0.4);
+  var upper = 0.3*s, fore = 0.28*s;
+  var elbowX = chest.x + Math.cos(upperAng)*upper;
+  var elbowY = chest.y + Math.sin(upperAng)*upper;
+  var foreAng = upperAng + 0.55 + Math.sin(elapsed*8.6+idx*3.1)*0.4 + swing*0.35;
+  var handX = elbowX + Math.cos(foreAng)*fore;
+  var handY = elbowY + Math.sin(foreAng)*fore;
+  var skin = back ? shade(a.skin,-22) : a.skin;
+  var sleeveX = lerp(chest.x,elbowX,0.4), sleeveY = lerp(chest.y,elbowY,0.4);
+  limb(chest.x,chest.y,sleeveX,sleeveY,0.13*s, back?a.dark:a.color);
+  limb(sleeveX,sleeveY,elbowX,elbowY,0.095*s,skin);
+  limb(elbowX,elbowY,handX,handY,0.085*s,skin);
+  ctx.fillStyle=skin;
+  ctx.beginPath(); ctx.arc(handX,handY,0.055*s,0,6.29); ctx.fill();
+}
+function shade(hex,amt){
+  var n = parseInt(hex.slice(1),16);
+  var r = clamp((n>>16)+amt,0,255), g = clamp(((n>>8)&255)+amt,0,255), b = clamp((n&255)+amt,0,255);
+  return "rgb("+r+","+g+","+b+")";
+}
+
+/* ============ 進捗バー（YouTubeの再生バー風） ============ */
+function updateProgress(){
+  var pct, hot = false;
+  if(eventNo===1){
+    pct = clamp(player.x/50*100, 0, 100);
+    progLeft.textContent = "スタート";
+    progRight.textContent = "⚑ ゴール";
+    progZone.style.display = "none";
+    progLine.style.display = "none";
+    progTick1.style.display = "block";
+    progTick2.style.display = "block";
+    rivals.forEach(function(r,i){
+      progRivals[i].style.display = "block";
+      progRivals[i].style.left = clamp(r.x/50*100,0,100) + "%";
+    });
+    progStatus.textContent = (phase==="raceDone")
+      ? "ゴール！"
+      : "ゴールまで あと" + Math.max(0, 50-player.x).toFixed(1) + "m";
+  } else {
+    /* 助走スタート -14m 〜 砂場の奥 10m。踏切板は 0m、砂場は 0.8m から */
+    var toPct = function(x){ return clamp((x+14)/24*100, 0, 100); };
+    pct = toPct(player.x);
+    progLeft.textContent = "助走スタート";
+    progRight.textContent = "砂場";
+    progZone.style.display = "block";
+    progZone.style.left = toPct(0.8) + "%";
+    progZone.style.width = (100 - toPct(0.8)) + "%";
+    progLine.style.display = "block";
+    progLine.style.left = toPct(0) + "%";
+    progTick1.style.display = "none";
+    progTick2.style.display = "none";
+    progRivals.forEach(function(el){ el.style.display = "none"; });
+    if(phase==="jumpDone" || phase==="result"){
+      progStatus.textContent = jumpResult ? "着地 " + jumpResult.toFixed(2) + "m" : "記録なし";
+    } else if(phase==="foul"){
+      progStatus.textContent = "ファウル！";
+    } else if(phase==="jumpAir"){
+      progStatus.textContent = "飛行中…";
+    } else {
+      var d = -player.x;
+      if(d > 0){
+        progStatus.textContent = "踏切まで あと" + d.toFixed(1) + "m";
+        hot = (phase==="jumpRun" && d <= 2);
+      } else {
+        progStatus.textContent = "踏切を越えた！";
+      }
+    }
+  }
+  progFill.style.width = pct + "%";
+  progPlayer.style.left = pct + "%";
+  progPlayer.classList.toggle("hot", hot);
+  progStatus.classList.toggle("hot", hot);
+}
+
+/* ============ メインループ ============ */
+var lastT = performance.now();
+var saidFlags = {};
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt = clamp((now-lastT)/1000, 0, 0.05);
+  lastT = now;
+  elapsed += dt;
+  if(commentaryTimer>0) commentaryTimer -= dt;
+
+  /* 状態更新 */
+  if(phase==="race" || phase==="raceDone"){
+    if(phase==="race") raceTime += dt;
+    updatePlayer(dt);
+    rivals.forEach(function(r){ updateAI(r,dt); });
+    if(phase==="race"){
+      if(player.x>=50) finishRace();
+      else if(player.x>42 && !saidFlags.last){ saidFlags.last=true; say("ラストスパート！首が先にゴールしそう！"); }
+      else if(player.x>24 && !saidFlags.mid){ saidFlags.mid=true; say(pick(["いいペース！腕はまだ寝てる！","足だけ絶好調！","観客がざわついている！"])); }
+      else if(raceTime>6 && player.x<3 && !saidFlags.slow){ saidFlags.slow=true; say("足をドラッグして前へ運んで離そう！",4); }
+    }
+  } else if(phase==="jumpRun" || phase==="jumpAir" || phase==="jumpDone" || phase==="foul"){
+    updatePlayer(dt);
+    if(phase==="jumpRun"){
+      if(player.x > 0.5 && player.fallen<=0) foulJump();
+      jumpBtn.classList.toggle("hot", player.x>-2.0 && player.x<0.35 && player.vx>1);
+      if(player.x>-2.0 && player.x<-0.6 && !saidFlags.board){ saidFlags.board=true; say("そろそろ踏切！「跳ぶ！」の準備！"); }
+    }
+  } else if(phase==="title" || phase==="jumpIntro" || phase==="result" || phase==="countdown" || phase==="jumpCount"){
+    /* 待機中もぐにゃぐにゃ揺れる */
+    [player].concat(rivals).forEach(function(a){
+      a.lean = Math.sin(elapsed*2.2+a.lane*1.9)*0.14;
+      a.headLag = Math.sin(elapsed*2.2+a.lane*1.9-1.1)*0.3;
+      a.armSwing += dt*2.4;
+      a.y = 0.92 + Math.sin(elapsed*3+a.lane)*0.015;
+      if(phase==="countdown"||phase==="jumpCount"){
+        a.lean = 0.42 + Math.sin(elapsed*9+a.lane)*0.05;
+        a.y = 0.78;
+      }
+    });
+    if(phase==="result") updatePlayer(dt);
+  }
+  /* 土ぼこり */
+  [player].concat(rivals).forEach(function(a){
+    a.dust = a.dust.filter(function(d){
+      d.t += dt; d.x += d.vx*dt; d.y += d.vy*dt; d.vy -= 2.2*dt;
+      if(d.y<0) d.y=0;
+      return d.t < d.life;
+    });
+  });
+  /* カメラ：幅跳びでは踏切板に近づくほど滑らかに引く */
+  camZoom = lerp(camZoom, targetZoom(), Math.min(1, dt*3));
+  var viewW = W/(effScale()*laneScale(3));
+  var targetCam;
+  if(eventNo===1) targetCam = clamp(camForPlayerX(player.x), -viewW*0.45, 54-viewW*0.8);
+  else if((phase==="jumpDone"||phase==="result") && jumpResult>0){
+    /* 踏切板と着地点の真ん中を映して計測線を見せる */
+    targetCam = (jumpResult+0.25)/2 - viewW/2;
+  }
+  else targetCam = clamp(camForPlayerX(player.x), -14-viewW*0.45, 12-viewW*0.7);
+  if(phase==="title") targetCam = camForPlayerX(0);
+  camX = lerp(camX, targetCam, Math.min(1, dt*5));
+  if(shake>0) shake = Math.max(0, shake - dt*22);
+
+  /* HUD */
+  if(eventNo===1){
+    hudVal1.textContent = (phase==="title") ? "--.--" : raceTime.toFixed(2);
+    if(phase==="race"||phase==="raceDone"){
+      var rank = 1 + rivals.filter(function(r){ return r.x > player.x; }).length;
+      hudVal2.textContent = (phase==="raceDone" ? raceRank : rank) + "位";
+    } else hudVal2.textContent = "-";
+  } else {
+    hudVal1.textContent = player.vx.toFixed(1) + " m/s";
+    if(phase==="jumpDone"||phase==="result") hudVal2.textContent = jumpResult ? jumpResult.toFixed(2)+"m" : "記録なし";
+    else {
+      var d = -player.x;
+      hudVal2.textContent = d > 0 ? d.toFixed(1)+"m" : "越えた！";
+    }
+  }
+
+  updateProgress();
+
+  /* 描画 */
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  if(shake>0) ctx.translate(rand(-shake,shake)*0.5, rand(-shake,shake)*0.5);
+  drawStadium();
+  drawTrack();
+  /* ライバルは半透明で先に描き、操作する選手は不透明で一番手前に描く */
+  var all = rivals.slice().sort(function(a,b){ return a.lane-b.lane; }).concat([player]);
+  if(eventNo===2) all = [player];
+  all.forEach(function(a){
+    ctx.globalAlpha = a.isPlayer ? 1 : 0.35;
+    drawAthlete(a);
+    ctx.globalAlpha = 1;
+  });
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
